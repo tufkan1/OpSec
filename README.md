@@ -22,12 +22,12 @@
 > **Minecraft 26.3 (Wilderness Bound) Support**: 26.3 compatibility has been fully updated and verified in both singleplayer and dedicated test server environments against active anti-cheat / anti-mod client probing techniques (translation key resolution, channel spoofing, TrackPack defense). If you encounter any quirks or edge cases, please open a ticket on the **[Issues](https://github.com/tufkan1/OpSec/issues)** page!
 
 > [!WARNING]
-> Fake phishing sites and Discord servers have been distributing **trojanized** builds of OpSec. Only download OpSec from these official sources:
-> - **[Modrinth](https://modrinth.com/mod/opsec-ce)**
-> - **[CurseForge](https://www.curseforge.com/minecraft/mc-mods/opsec-community-edition)**
-> - **[GitHub Releases](https://github.com/tufkan1/OpSec/releases)**
+> Fake phishing sites (such as `opsec-mod.com`) and Discord servers have been distributing trojanized, account-stealing builds of OpSec. Only download OpSec from these official sources:
+> * [Modrinth](https://modrinth.com/mod/opsec)
+> * [CurseForge](https://www.curseforge.com/minecraft/mc-mods/opsec)
+> * [GitHub Releases](https://github.com/tufkan1/OpSec/releases)
 >
-> Builds from anywhere else are not official and may be malicious.
+> Builds from anywhere else are **not official** and contain malware. Always verify release hashes against GitHub Releases.
 
 ## What it does 
 
