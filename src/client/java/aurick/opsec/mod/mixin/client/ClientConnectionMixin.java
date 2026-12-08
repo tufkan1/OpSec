@@ -2,6 +2,7 @@ package aurick.opsec.mod.mixin.client;
 
 import aurick.opsec.mod.Opsec;
 import aurick.opsec.mod.config.OpsecConfig;
+import aurick.opsec.mod.config.SpoofSettings;
 import aurick.opsec.mod.tracking.ModRegistry;
 import aurick.opsec.mod.util.LocalAddressUtil;
 import io.netty.channel.Channel;
@@ -19,6 +20,11 @@ import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.BrandPayload;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 //?}
+//? if >=26.4 {
+/*import net.minecraft.network.protocol.common.custom.ModListPayload;
+import net.minecraft.network.protocol.common.custom.PropertyMap;
+*/
+//?}
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
 */
@@ -34,7 +40,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -149,6 +157,18 @@ public class ClientConnectionMixin {
                 ctx.write(msg, promise);
                 return;
             }
+
+            //? if >=26.4 {
+            /*if (payload instanceof ModListPayload modListPayload) {
+                ModListPayload replacement = opsec$filterModListPayload(modListPayload, config);
+                if (replacement != null) {
+                    ctx.write(new ServerboundCustomPayloadPacket(replacement), promise);
+                } else {
+                    ctx.write(msg, promise);
+                }
+                return;
+            }*/
+            //?}
 
             if (config.getSettings().isVanillaMode()) {
                 Opsec.LOGGER.debug("[OpSec] VANILLA MODE (pipeline) - Blocking: {}", payloadId);
@@ -350,6 +370,22 @@ public class ClientConnectionMixin {
         if (payload instanceof BrandPayload) {
             return;
         }
+
+        //? if >=26.4 {
+        /*if (payload instanceof ModListPayload modListPayload) {
+            ModListPayload replacement = opsec$filterModListPayload(modListPayload, config);
+            if (replacement != null) {
+                ci.cancel();
+                opsec$sending.set(true);
+                try {
+                    connection.send(new ServerboundCustomPayloadPacket(replacement));
+                } finally {
+                    opsec$sending.set(false);
+                }
+            }
+            return;
+        }*/
+        //?}
         
         if (config.getSettings().isVanillaMode()) {
             Opsec.LOGGER.debug("[OpSec] VANILLA MODE - Blocking: {}", payloadId);
@@ -400,6 +436,49 @@ public class ClientConnectionMixin {
         //?}
     }
 
+
+    //? if >=26.4 {
+    /*@Unique
+    private static ModListPayload opsec$filterModListPayload(ModListPayload modListPayload, OpsecConfig config) {
+        SpoofSettings settings = config.getSettings();
+        if (settings.isVanillaMode()) {
+            if (modListPayload.entries().isEmpty()) {
+                return null;
+            }
+            Opsec.LOGGER.debug("[OpSec] VANILLA MODE - Stripping minecraft:mod_list ({} entries -> 0)",
+                modListPayload.entries().size());
+            return ModListPayload.createClient();
+        }
+        if (settings.isFabricMode()) {
+            if (!settings.isWhitelistEnabled()) {
+                if (modListPayload.entries().isEmpty()) {
+                    return null;
+                }
+                Opsec.LOGGER.debug("[OpSec] FABRIC MODE - Stripping minecraft:mod_list (whitelist OFF)");
+                return ModListPayload.createClient();
+            }
+            Map<Identifier, PropertyMap> filtered = new LinkedHashMap<>();
+            for (Map.Entry<Identifier, PropertyMap> entry : modListPayload.entries().entrySet()) {
+                Identifier entryId = entry.getKey();
+                if ("minecraft".equals(entryId.getNamespace())) {
+                    filtered.put(entryId, entry.getValue());
+                    continue;
+                }
+                String owner = ModRegistry.resolveOwningModForNamespace(entryId.getNamespace());
+                if (owner != null && ModRegistry.isModWhitelisted(owner)) {
+                    filtered.put(entryId, entry.getValue());
+                }
+            }
+            if (filtered.size() == modListPayload.entries().size()) {
+                return null;
+            }
+            Opsec.LOGGER.debug("[OpSec] FABRIC MODE - Filtered minecraft:mod_list: {} -> {}",
+                modListPayload.entries().size(), filtered.size());
+            return new ModListPayload(Map.copyOf(filtered));
+        }
+        return null;
+    }*/
+    //?}
 
     //? if >=1.20.5 {
     @Unique

@@ -80,7 +80,16 @@ public class CrackedAccount implements Account {
             accessor.opsec$setProfileKeyPairManager(profileKeyPairManager);
 
             // Create social manager with offline service
-            //? if >=26.3 {
+            //? if >=26.4 {
+            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService =
+                    com.mojang.authlib.services.MinecraftServicesDiscoveryService.createOffline(
+                            mc.getProxy(),
+                            net.minecraft.SharedConstants.getCurrentVersion().id());
+            com.mojang.authlib.services.FriendsService friendsService = discoveryService.createFriendsService("");
+            net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler updateHandler =
+                    new net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler(friendsService, mc);
+            PlayerSocialManager socialManager = new PlayerSocialManager(mc, UserApiService.OFFLINE, friendsService, updateHandler);*/
+            //?} elif >=26.3 {
             /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService =
                     com.mojang.authlib.services.MinecraftServicesDiscoveryService.createOffline(mc.getProxy());
             com.mojang.authlib.services.FriendsService friendsService = discoveryService.createFriendsService("");

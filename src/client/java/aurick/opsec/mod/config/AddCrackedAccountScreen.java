@@ -132,7 +132,22 @@ public class AddCrackedAccountScreen extends Screen {
         });
     }
 
-    //? if >=26.1 {
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
+
+        // Update status label position to keep it centered
+        if (statusLabel != null && statusMessage != null && !statusMessage.getString().isEmpty()) {
+            int centerX = this.width / 2;
+            int centerY = this.height / 2;
+            int statusWidth = this.font.width(statusMessage);
+            statusLabel.setX(centerX - statusWidth / 2);
+            statusLabel.setY(centerY + 35);
+            statusLabel.setWidth(statusWidth);
+        }
+    }*/
+    //?} elif >=26.1 {
     /*@Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);

@@ -677,6 +677,11 @@ public class ModRegistry {
 
     // ==================== AUTO MODE HELPER ====================
 
+    /** Public check whether {@code modId} is currently whitelisted (AUTO/CUSTOM + dependency closure). */
+    public static boolean isModWhitelisted(String modId) {
+        return isModEffectivelyWhitelisted(modId, OpsecConfig.getInstance().getSettings());
+    }
+
     /** Direct membership (AUTO channels / CUSTOM toggle) OR transitive via the dep/JIJ-host closure. */
     private static boolean isModEffectivelyWhitelisted(
         String modId,

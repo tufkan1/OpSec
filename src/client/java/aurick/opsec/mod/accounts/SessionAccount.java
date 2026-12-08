@@ -345,7 +345,26 @@ public class SessionAccount implements Account {
             accessor.opsec$setUser(newUser);
             
             // Reinitialize authentication services
-            //? if >=26.3 {
+            //? if >=26.4 {
+            /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService = 
+                    com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(
+                            mc.getProxy(), false, net.minecraft.SharedConstants.getCurrentVersion().id());
+            UserApiService userApiService = discoveryService.createUserApiService(accessToken);
+            accessor.opsec$setUserApiService(userApiService);
+            
+            ProfileKeyPairManager profileKeyPairManager = ProfileKeyPairManager.create(
+                    userApiService, 
+                    newUser, 
+                    mc.gameDirectory.toPath()
+            );
+            accessor.opsec$setProfileKeyPairManager(profileKeyPairManager);
+            
+            com.mojang.authlib.services.FriendsService friendsService = discoveryService.createFriendsService(accessToken);
+            net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler updateHandler =
+                    new net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler(friendsService, mc);
+            PlayerSocialManager socialManager = new PlayerSocialManager(mc, userApiService, friendsService, updateHandler);
+            accessor.opsec$setPlayerSocialManager(socialManager);*/
+            //?} elif >=26.3 {
             /*com.mojang.authlib.services.MinecraftServicesDiscoveryService discoveryService = 
                     com.mojang.authlib.services.MinecraftServicesDiscoveryService.create(mc.getProxy(), false);
             UserApiService userApiService = discoveryService.createUserApiService(accessToken);

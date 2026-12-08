@@ -22,7 +22,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.SharedSuggestionProvider;
+import java.util.Locale;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 //? if >=1.21.11 {
@@ -117,7 +117,13 @@ public class OpsecCommand {
             }
         }
 
-        return SharedSuggestionProvider.suggest(modNames, builder);
+        String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
+        for (String candidate : modNames) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(remaining)) {
+                builder.suggest(candidate);
+            }
+        }
+        return builder.buildFuture();
     }
     
     /**

@@ -138,13 +138,22 @@ public class OpsecConfigScreen extends Screen {
             createAccountsTab()
         );
         
-        //? if >=26.2 {
-        /*this.tabWidget = net.minecraft.client.gui.components.tabs.MenuTabBar.builder(this.tabManager, this.width)*/
+        //? if >=26.4 {
+        /*net.minecraft.client.gui.components.tabs.MenuTabBar.Builder tabBarBuilder =
+                net.minecraft.client.gui.components.tabs.MenuTabBar.builder(this.tabManager, this.width);
+        for (Tab tab : this.tabs) {
+            tabBarBuilder.addTab(((WidgetTab) tab).getTabTitle(), tab);
+        }
+        this.tabWidget = tabBarBuilder.build();*/
+        //?} elif >=26.2 {
+        /*this.tabWidget = net.minecraft.client.gui.components.tabs.MenuTabBar.builder(this.tabManager, this.width)
+                .addTabs(this.tabs.toArray(new Tab[0]))
+                .build();*/
         //?} else {
         this.tabWidget = TabNavigationBar.builder(this.tabManager, this.width)
-        //?}
                 .addTabs(this.tabs.toArray(new Tab[0]))
                 .build();
+        //?}
         this.addRenderableWidget(this.tabWidget);
         this.tabWidget.selectTab(this.currentTab, false);
         
@@ -720,7 +729,14 @@ public class OpsecConfigScreen extends Screen {
             removeButton.setY(getY());
         }
         
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*@Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            updateButtonPositions();
+            accountButton.extractRenderState(graphics);
+            removeButton.extractRenderState(graphics);
+        }*/
+        //?} elif >=26.1 {
         /*@Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             updateButtonPositions();
@@ -817,7 +833,14 @@ public class OpsecConfigScreen extends Screen {
             exportButton.setY(getY());
         }
         
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*@Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            updateButtonPositions();
+            importButton.extractRenderState(graphics);
+            exportButton.extractRenderState(graphics);
+        }*/
+        //?} elif >=26.1 {
         /*@Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             updateButtonPositions();
@@ -914,7 +937,14 @@ public class OpsecConfigScreen extends Screen {
             disableAllButton.setY(getY());
         }
 
-        //? if >=26.1 {
+        //? if >=26.4 {
+        /*@Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+            updateButtonPositions();
+            enableAllButton.extractRenderState(graphics);
+            disableAllButton.extractRenderState(graphics);
+        }*/
+        //?} elif >=26.1 {
         /*@Override
         protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
             updateButtonPositions();
@@ -1301,7 +1331,9 @@ public class OpsecConfigScreen extends Screen {
             this.scrollableList = new ScrollableWidgetList(Minecraft.getInstance(), 300, 200, 0, widgets);
         }
 
+        //? if <26.4 {
         @Override
+        //?}
         public Component getTabTitle() {
             return title;
         }
@@ -1478,7 +1510,17 @@ public class OpsecConfigScreen extends Screen {
             }*/
             //?}
 
-            //? if >=26.1 {
+            //? if >=26.4 {
+            /*@Override
+            public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+                // Center the widget horizontally on the screen
+                int screenWidth = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+                int centerX = (screenWidth - widget.getWidth()) / 2;
+                widget.setX(centerX);
+                widget.setY(this.getContentY());
+                widget.extractRenderState(graphics);
+            }*/
+            //?} elif >=26.1 {
             /*@Override
             public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
                 // Center the widget horizontally on the screen

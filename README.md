@@ -9,7 +9,7 @@
 <p align="center">
 <a href="https://modrinth.com/mod/opsec-ce"><img alt="Modrinth Downloads" src="https://img.shields.io/modrinth/dt/opsec-ce?logo=modrinth&logoColor=white&label=Modrinth&color=00AF5C"></a>
 <a href="https://www.curseforge.com/minecraft/mc-mods/opsec-community-edition"><img alt="CurseForge Downloads" src="https://img.shields.io/curseforge/dt/1701709?logo=curseforge&logoColor=white&label=CurseForge&color=F16436"></a>
-<a href="https://github.com/tufkan1/OpSec/releases"><img alt="Supported Minecraft Versions" src="https://img.shields.io/badge/Available%20for-1.20%20%E2%80%93%2026.3-00AF5C"></a>
+<a href="https://github.com/tufkan1/OpSec/releases"><img alt="Supported Minecraft Versions" src="https://img.shields.io/badge/Available%20for-1.20%20%E2%80%93%2026.4-00AF5C"></a>
 <a href="https://github.com/tufkan1/OpSec/releases"><img alt="GitHub Downloads" src="https://img.shields.io/github/downloads/tufkan1/OpSec/total?logo=github&logoColor=white&label=GitHub%20Downloads&color=6e5494"></a>
 <a href="https://github.com/tufkan1/OpSec/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/tufkan1/OpSec?logo=github&logoColor=white&label=Release&color=6e5494"></a>
 <a href="https://github.com/tufkan1/OpSec/issues"><img alt="GitHub Issues" src="https://img.shields.io/github/issues/tufkan1/OpSec?logo=github&logoColor=white&label=Issues&color=blue"></a>
@@ -19,7 +19,7 @@
 > **Community Fork**: This repository is an AI-assisted open-source community continuation and fork of [aurickk/OpSec](https://github.com/aurickk/OpSec), actively maintained with modern Minecraft updates, bugfixes, and multi-version compatibility.
 
 > [!IMPORTANT]
-> **Minecraft 26.3 (Wilderness Bound) Support**: 26.3 compatibility has been fully updated and verified in both singleplayer and dedicated test server environments against active anti-cheat / anti-mod client probing techniques (translation key resolution, channel spoofing, TrackPack defense). If you encounter any quirks or edge cases, please open a ticket on the **[Issues](https://github.com/tufkan1/OpSec/issues)** page!
+> **Minecraft 26.4 Support**: 26.4 compatibility (including `minecraft:mod_list` payload filtering/stripping alongside translation key resolution, channel spoofing, and TrackPack defense) has been updated and verified in both singleplayer and dedicated test server environments. If you encounter any quirks or edge cases, please open a ticket on the **[Issues](https://github.com/tufkan1/OpSec/issues)** page!
 
 > [!WARNING]
 > Fake phishing sites (such as `opsec-mod.com`) and Discord servers have been distributing trojanized, account-stealing builds of OpSec. Only download OpSec from these official sources:
@@ -49,7 +49,7 @@
 
 ## Requirements
 
-- **Minecraft** 1.20 – 26.3
+- **Minecraft** 1.20 – 26.4
 - **Fabric Loader** 0.16.0+ (0.18.5+ for MC 26.1.x)
 - **Fabric API** (matching your Minecraft version)
 
