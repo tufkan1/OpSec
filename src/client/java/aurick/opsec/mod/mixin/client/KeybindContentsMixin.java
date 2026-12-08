@@ -79,19 +79,31 @@ public class KeybindContentsMixin implements OpsecFromPacketAccess {
             return opsec$cachedBlocked;
         }
 
-        TranslationProtectionHandler.notifyExploitDetected();
-
         OpsecConfig config = OpsecConfig.getInstance();
         SpoofSettings settings = config.getSettings();
 
         if (ModRegistry.isWhitelistedKeybind(name)) {
-            if (OpsecConfig.getInstance().isDebugAlerts() || OpsecConfig.getInstance().isLogDetections()) {
+            if (OpsecConfig.getInstance().isDebugAlerts()) {
                 String displayValue = opsec$readKeybindDisplay();
                 TranslationProtectionHandler.sendDetailDebug(InterceptionType.KEYBIND, name, displayValue, displayValue);
                 TranslationProtectionHandler.logDetection(InterceptionType.KEYBIND, name, displayValue, displayValue);
             }
             return original.call(supplier);
         }
+
+        // Vanilla keybind with fake defaults disabled — passthrough
+        if (KeybindDefaults.hasDefault(name) && !settings.isFakeDefaultKeybinds()) {
+            Object originalResult = original.call(supplier);
+            if (OpsecConfig.getInstance().isDebugAlerts()) {
+                String originalValue = originalResult instanceof Component c ? c.getString()
+                    : originalResult != null ? originalResult.toString() : name;
+                TranslationProtectionHandler.sendDetailDebug(InterceptionType.KEYBIND, name, originalValue, originalValue);
+                TranslationProtectionHandler.logDetection(InterceptionType.KEYBIND, name, originalValue, originalValue);
+            }
+            return originalResult;
+        }
+
+        TranslationProtectionHandler.notifyExploitDetected();
 
         // Protection disabled — passthrough with logging
         if (!config.isTranslationProtectionEnabled()) {
@@ -103,16 +115,8 @@ public class KeybindContentsMixin implements OpsecFromPacketAccess {
             return originalResult;
         }
 
-        // Vanilla keybind
+        // Vanilla keybind with fake defaults enabled — spoof
         if (KeybindDefaults.hasDefault(name)) {
-            if (!settings.isFakeDefaultKeybinds()) {
-                Object originalResult = original.call(supplier);
-                String originalValue = originalResult instanceof Component c ? c.getString()
-                    : originalResult != null ? originalResult.toString() : name;
-                TranslationProtectionHandler.sendDetailDebug(InterceptionType.KEYBIND, name, originalValue, originalValue);
-                TranslationProtectionHandler.logDetection(InterceptionType.KEYBIND, name, originalValue, originalValue);
-                return originalResult;
-            }
             String spoofedValue = KeybindDefaults.getDefault(name);
             opsec$logBlocked(name, spoofedValue);
             Component literal = Component.literal(spoofedValue);

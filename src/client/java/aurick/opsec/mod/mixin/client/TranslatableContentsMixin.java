@@ -110,13 +110,13 @@ public abstract class TranslatableContentsMixin implements OpsecFromPacketAccess
             return OPSEC_ALLOW_ORIGINAL;
         }
 
-        // In exploit context — always notify header (cooldown prevents spam)
-        TranslationProtectionHandler.notifyExploitDetected();
-
         if (ModRegistry.isVanillaTranslationKey(translationKey)) {
             opsec$reportPassthrough(translationKey, defaultValue);
             return OPSEC_ALLOW_ORIGINAL;
         }
+
+        // In exploit context — always notify header (cooldown prevents spam)
+        TranslationProtectionHandler.notifyExploitDetected();
 
         OpsecConfig config = OpsecConfig.getInstance();
         SpoofSettings settings = config.getSettings();
@@ -182,10 +182,10 @@ public abstract class TranslatableContentsMixin implements OpsecFromPacketAccess
         return packValue != null ? packValue : defaultValue;
     }
 
-    /** Report a vanilla/whitelisted passthrough — chat detail in debug mode, console log when enabled. Both handlers self-gate. */
+    /** Report a vanilla/whitelisted passthrough — chat detail and console log in debug mode only. */
     @Unique
     private void opsec$reportPassthrough(String translationKey, String defaultValue) {
-        if (!OpsecConfig.getInstance().isDebugAlerts() && !OpsecConfig.getInstance().isLogDetections()) return;
+        if (!OpsecConfig.getInstance().isDebugAlerts()) return;
         String realValue = opsec$getRealTranslation(translationKey, defaultValue);
         TranslationProtectionHandler.sendDetailDebug(InterceptionType.TRANSLATION, translationKey, realValue, realValue);
         TranslationProtectionHandler.logDetection(InterceptionType.TRANSLATION, translationKey, realValue, realValue);
