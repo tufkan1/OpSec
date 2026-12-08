@@ -99,11 +99,11 @@ jobs:
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
 
-      - name: Publish ${{ matrix.target }} to Modrinth and CurseForge
+      - name: Publish ${{ matrix.target }} to CurseForge
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          modrinth-id: opsec-ce
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          # modrinth-id: opsec-ce
+          # modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
           curseforge-id: ${{ secrets.CURSEFORGE_PROJECT_ID }}
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: jars/${{ matrix.pattern }}
