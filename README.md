@@ -392,6 +392,7 @@ OpSec blocks telemetry sending to Mojang when telemetry blocking is enabled. Doe
    ./gradlew :26.1:build
    ./gradlew :26.2:build
    ./gradlew :26.3:build
+   ./gradlew :26.4:build
    ```
 
 Output JARs are located in `versions/<minecraft_version>/build/libs/`:
@@ -409,6 +410,7 @@ Output JARs are located in `versions/<minecraft_version>/build/libs/`:
 | 26.1 | 26.1 – 26.1.2 |
 | 26.2 | 26.2 |
 | 26.3 | 26.3 |
+| 26.4 | 26.4 |
 
 
 ## References
