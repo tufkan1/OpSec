@@ -2,13 +2,16 @@
 	"schemaVersion": 1,
 	"id": "opsec",
 	"version": "${version}",
-	"name": "OpSec",
+	"name": "OpSec Community Edition",
 	"description": "Advanced client brand spoofing, tracking exploit protections, and other privacy focused features.",
 	"authors": [
+		"tufkan1"
+	],
+	"contributors": [
 		"Aurick"
 	],
 	"contact": {
-		"homepage": "https://modrinth.com/mod/opsec",
+		"homepage": "https://www.curseforge.com/minecraft/mc-mods/opsec-community-edition",
 		"sources": "https://github.com/tufkan1/OpSec",
 		"issues": "https://github.com/tufkan1/OpSec/issues"
 	},
