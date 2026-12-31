@@ -101,7 +101,19 @@ public class SpoofSettings {
     
     // Privacy
     private boolean disableTelemetry = true;
-    
+
+    // Per-server rule / transfer behavior
+    // HUD indicator text shown while this rule's settings are active; a vanilla
+    // section-sign color code may be embedded at the front. Empty = hidden.
+    private String hudText = "";
+    // Transfer (1.20.5+): whether a server-initiated transfer re-matches the new
+    // target's own rule (true, default) or keeps this rule pinned across the hop.
+    private boolean reselectRuleOnTransfer = true;
+    private boolean confirmTransfer = true;
+    // Cookies (1.20.5+): refuse ClientboundStoreCookiePacket so a server cannot
+    // persist an opaque tracker blob across reconnects and transfer hops.
+    private boolean blockCookies = true;
+
     // UI Settings
     private int buttonX = -1;
     private int buttonY = -1;
@@ -243,7 +255,16 @@ public class SpoofSettings {
     public boolean isFabricMode() {
         return !spoofAsVanilla;
     }
-    
+
+    public String getHudText() { return hudText; }
+    public void setHudText(String text) { this.hudText = text != null ? text : ""; }
+    public boolean isReselectRuleOnTransfer() { return reselectRuleOnTransfer; }
+    public void setReselectRuleOnTransfer(boolean reselect) { this.reselectRuleOnTransfer = reselect; }
+    public boolean isConfirmTransfer() { return confirmTransfer; }
+    public void setConfirmTransfer(boolean confirm) { this.confirmTransfer = confirm; }
+    public boolean isBlockCookies() { return blockCookies; }
+    public void setBlockCookies(boolean block) { this.blockCookies = block; }
+
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         json.addProperty("spoofAsVanilla", spoofAsVanilla);
@@ -261,6 +282,10 @@ public class SpoofSettings {
         json.addProperty("debugCommand", debugCommand);
         json.addProperty("signingMode", signingMode.name());
         json.addProperty("disableTelemetry", disableTelemetry);
+        json.addProperty("hudText", hudText);
+        json.addProperty("reselectRuleOnTransfer", reselectRuleOnTransfer);
+        json.addProperty("confirmTransfer", confirmTransfer);
+        json.addProperty("blockCookies", blockCookies);
         json.addProperty("buttonX", buttonX);
         json.addProperty("buttonY", buttonY);
         json.addProperty("skippedUpdateVersion", skippedUpdateVersion);
@@ -342,6 +367,10 @@ public class SpoofSettings {
             }
         }
         if (json.has("disableTelemetry")) s.disableTelemetry = json.get("disableTelemetry").getAsBoolean();
+        s.hudText = JsonSafe.str(json, "hudText", "");
+        s.reselectRuleOnTransfer = JsonSafe.bool(json, "reselectRuleOnTransfer", true);
+        s.confirmTransfer = JsonSafe.bool(json, "confirmTransfer", true);
+        s.blockCookies = JsonSafe.bool(json, "blockCookies", true);
         if (json.has("buttonX")) s.buttonX = json.get("buttonX").getAsInt();
         if (json.has("buttonY")) s.buttonY = json.get("buttonY").getAsInt();
         if (json.has("skippedUpdateVersion")) s.skippedUpdateVersion = json.get("skippedUpdateVersion").getAsString();
@@ -399,6 +428,10 @@ public class SpoofSettings {
         this.debugCommand = other.debugCommand;
         this.signingMode = other.signingMode;
         this.disableTelemetry = other.disableTelemetry;
+        this.hudText = other.hudText;
+        this.reselectRuleOnTransfer = other.reselectRuleOnTransfer;
+        this.confirmTransfer = other.confirmTransfer;
+        this.blockCookies = other.blockCookies;
         this.buttonX = other.buttonX;
         this.buttonY = other.buttonY;
         this.skippedUpdateVersion = other.skippedUpdateVersion;
