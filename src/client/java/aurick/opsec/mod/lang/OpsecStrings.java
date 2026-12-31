@@ -250,6 +250,54 @@ public final class OpsecStrings {
     public static final String BUTTON_DISABLE_ALL = "opsec.button.disableAll";
     public static final String BUTTON_DISABLE_ALL_TOOLTIP = "opsec.button.disableAll.tooltip";
 
+    // Server-initiated transfer (1.20.5+)
+    public static final String CONFIRM_TRANSFER_TITLE = "opsec.confirmTransfer.title";
+    public static final String CONFIRM_TRANSFER_MESSAGE = "opsec.confirmTransfer.message";
+
+    public static final String SCREEN_RULE_SETTINGS_TITLE = "opsec.screen.ruleSettings.title";
+    public static final String RULE_DISABLED_PREFIX = "opsec.rule.disabledPrefix";
+    public static final String RULE_ANY_LABEL = "opsec.rule.any.label";
+    public static final String RULE_ANY_DESCRIPTION = "opsec.rule.any.description";
+    public static final String RULE_MATCH_TYPE = "opsec.rule.matchType";
+    public static final String RULE_MATCH_TYPE_TOOLTIP = "opsec.rule.matchType.tooltip";
+    public static final String RULE_APPLIES_TO = "opsec.rule.appliesTo";
+    public static final String RULE_APPLIES_TO_TOOLTIP = "opsec.rule.appliesTo.tooltip";
+    public static final String RULE_ENABLED = "opsec.rule.enabled";
+    public static final String RULE_ERROR_BAD_HOST = "opsec.rule.error.badHost";
+    public static final String RULE_ERROR_NO_PATTERN = "opsec.rule.error.noPattern";
+    public static final String RULE_ERROR_BAD_REGEX = "opsec.rule.error.badRegex";
+    public static final String SECTION_APPEARANCE = "opsec.section.appearance";
+    public static final String OPTION_HUD_TEXT = "opsec.option.hudText";
+    public static final String TOOLTIP_HUD_TEXT = "opsec.option.hudText.tooltip";
+    public static final String SECTION_PROTECTION = "opsec.section.protection";
+    public static final String SECTION_MISC = "opsec.section.misc";
+    public static final String RULES_ENABLE_ALL = "opsec.rules.enableAll";
+    public static final String RULES_REVERSE = "opsec.rules.reverse";
+    public static final String RULES_NAME = "opsec.rules.name";
+    public static final String RULES_NAME_TOOLTIP = "opsec.rules.name.tooltip";
+    public static final String RULES_SCREEN_TITLE = "opsec.rules.screen_title";
+    public static final String RULES_ADD = "opsec.rule.add";
+    public static final String RULES_DELETE = "opsec.rule.delete";
+    public static final String RULES_MOVE_UP = "opsec.rule.moveUp";
+    public static final String RULES_MOVE_DOWN = "opsec.rule.moveDown";
+    // Hub (top-level router)
+    public static final String SCREEN_HUB_TITLE = "opsec.screen.hub.title";
+    public static final String HUB_RULE_SETTINGS = "opsec.hub.ruleSettings";
+    public static final String HUB_RULE_SETTINGS_DESC = "opsec.hub.ruleSettings.desc";
+    public static final String HUB_SETTINGS = "opsec.hub.settings";
+    public static final String HUB_SETTINGS_DESC = "opsec.hub.settings.desc";
+    public static final String HUB_RESOLVED = "opsec.hub.resolved";
+    public static final String HUB_EFFECTIVE_RULE = "opsec.hub.effectiveRule";
+    public static final String HUB_CONNECTED = "opsec.hub.connected";
+    public static final String HUB_NOT_CONNECTED = "opsec.hub.notConnected";
+    public static final String HUB_RULE_GLOBAL = "opsec.hub.ruleGlobal";
+    public static final String OPTION_CONFIRM_TRANSFER = "opsec.option.confirmTransfer";
+    public static final String TOOLTIP_CONFIRM_TRANSFER = "opsec.option.confirmTransfer.tooltip";
+    public static final String OPTION_RESELECT_RULE_ON_TRANSFER = "opsec.option.reselectRuleOnTransfer";
+    public static final String TOOLTIP_RESELECT_RULE_ON_TRANSFER = "opsec.option.reselectRuleOnTransfer.tooltip";
+    public static final String OPTION_BLOCK_COOKIES = "opsec.option.blockCookies";
+    public static final String TOOLTIP_BLOCK_COOKIES = "opsec.option.blockCookies.tooltip";
+
     // Chat-signing mode tooltips
     public static final String CHATSIGNING_SIGN_TOOLTIP = "opsec.chatSigning.sign.tooltip";
     public static final String CHATSIGNING_OFF_TOOLTIP = "opsec.chatSigning.off.tooltip";

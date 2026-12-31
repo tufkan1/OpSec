@@ -3,6 +3,8 @@ package aurick.opsec.mod;
 import aurick.opsec.mod.accounts.AccountManager;
 import aurick.opsec.mod.command.OpsecCommand;
 import aurick.opsec.mod.config.OpsecConfig;
+import aurick.opsec.mod.config.RuleEditorScreen;
+import aurick.opsec.mod.hud.OpsecHud;
 import aurick.opsec.mod.config.JarIntegrityChecker;
 import aurick.opsec.mod.config.UpdateChecker;
 import aurick.opsec.mod.protection.PackStripOverlay;
@@ -46,6 +48,7 @@ public class OpsecClient implements ClientModInitializer {
 		
 		OpsecConfig.getInstance();
 		OpsecCommand.register();
+		OpsecHud.register();
 		AccountManager.getInstance(); // Load saved accounts
 
 		// Check for mod updates (non-blocking)
@@ -69,6 +72,7 @@ public class OpsecClient implements ClientModInitializer {
 
 		ClientTickEvents.END_CLIENT_TICK.register(PackStripOverlay::tryShowNext);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ShaderStripTracker.flushPending());
+		ClientTickEvents.END_CLIENT_TICK.register(RuleEditorScreen::tickSaveGating);
 
 		Opsec.LOGGER.info("OpSec client protection initialized");
 	}

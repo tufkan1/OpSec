@@ -35,8 +35,9 @@
 		"PacketDecoderMixin",
 		"PacketProcessorMixin",
 		"PacketUtilsMixin",
+		"ScreenMixin",
 		"TabNavigationBarMixin",
-		"TitleScreenMixin"
+		"TitleScreenMixin"${gui_hud_mixin_entry}
 	],
 	"injectors": {
 		"defaultRequire": 1

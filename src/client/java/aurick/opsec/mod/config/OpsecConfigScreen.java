@@ -128,8 +128,11 @@ public class OpsecConfigScreen extends Screen {
     
     @Override
     protected void init() {
-        // Build tabs with current settings
-        SpoofSettings settings = config.getSettings();
+        // Build tabs with the global baseline settings. Never the effective pointer:
+        // while connected to a server with a rule, the effective settings ARE that
+        // rule's, and this screen edits the global baseline — per-server values live
+        // in the rule editor.
+        SpoofSettings settings = config.getGlobalSettings();
         
         this.tabs = List.of(
             createProtectionTab(settings),
