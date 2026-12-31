@@ -46,9 +46,15 @@ import java.util.Map;
 @Mixin(PayloadTypeRegistryImpl.class)
 public class PayloadTypeRegistryImplMixin {
 
+    // remap = false: nothing here is an MC reference — the target class is Fabric's and
+    // the anchor is java/util/Map. With remapping on, the annotation processor resolves
+    // the name-only "get+" selector to ONE overload and writes that full descriptor into
+    // the refmap, which silently narrows the runtime match back to a single get and trips
+    // the require = 2 check.
     @WrapOperation(
-        method = "get+",
-        require = 2,
+        method = "get*",
+        remap = false,
+        require = 1,
         at = @At(value = "INVOKE",
             target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;")
     )
