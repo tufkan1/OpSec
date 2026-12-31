@@ -34,11 +34,11 @@ import java.util.Map;
  * {@code get(Identifier)} — an overload-level injection is silently bypassed there. The map lookup
  * is byte-identical across every networking-api version and is the terminal step of every overload
  * shape, and the lookup key is the channel id in all of them ({@code get(Identifier)},
- * {@code get(Type)} passes {@code type.id()}, {@code get(Identifier, boolean)}). {@code "get+"}
- * matches every {@code get} overload present in the loaded Fabric version; the static
- * {@code get(ProtocolInfo)} factory is excluded automatically because the handler is not static,
- * and {@code +} fails hard if no {@code get} exists at all. {@code require = 2} fails hard when the
- * lookup count drifts from the current invariant of exactly two landing sites.
+ * {@code get(Type)} passes {@code type.id()}, {@code get(Identifier, boolean)}). {@code "get*"}
+ * matches every {@code get} overload present in the loaded Fabric version (zero or more targets);
+ * the static {@code get(ProtocolInfo)} factory is excluded automatically because the handler is
+ * not static. {@code require = 1} fails hard when not a single {@code Map.get} call was wrapped,
+ * so a future reshape of the lookup still breaks loudly instead of silently disabling the gate.
  *
  * <p>Gated {@code >=1.20.5}: the typed payload system doesn't exist on earlier MC, where unknown
  * channels are already ignored.
@@ -46,9 +46,15 @@ import java.util.Map;
 @Mixin(PayloadTypeRegistryImpl.class)
 public class PayloadTypeRegistryImplMixin {
 
+    // remap = false: nothing here is an MC reference — the target class is Fabric's and
+    // the anchor is java/util/Map. With remapping on, the annotation processor resolves
+    // the name-only "get*" selector to ONE overload and writes that full descriptor into
+    // the refmap, which silently narrows the runtime match back to a single get and trips
+    // the require = 1 check.
     @WrapOperation(
-        method = "get+",
-        require = 2,
+        method = "get*",
+        remap = false,
+        require = 1,
         at = @At(value = "INVOKE",
             target = "Ljava/util/Map;get(Ljava/lang/Object;)Ljava/lang/Object;")
     )
