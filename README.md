@@ -413,6 +413,11 @@ Output JARs are located in `versions/<minecraft_version>/build/libs/`:
 | 26.4 | 26.4 |
 
 
+## Contributors
+
+- [aurickk](https://github.com/aurickk) - Original creator of OpSec
+- [NebulaTechs](https://github.com/NebulaTechs) - Supporting OpSec: Community Edition and contributing fixes and improvements (including the MC 26.3+ inbound payload decode gate fix)
+
 ## References
 
 - [ExploitPreventer](https://github.com/NikOverflow/ExploitPreventer) - Local URL blocking and server key resolution protection anti-measures
