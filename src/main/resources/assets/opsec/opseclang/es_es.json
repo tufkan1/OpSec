@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "Cuentas",
   "opsec.tab.whitelist": "Whitelist",
   "opsec.tab.misc": "Varios",
+  "opsec.tab.diagnostics": "Diagnóstico",
   "opsec.section.clientBrand": "§f§lMarca del cliente",
   "opsec.section.resourcePack": "§f§lProtección de paquetes de recursos",
   "opsec.section.keyResolution": "§f§lProtección de resolución de claves",

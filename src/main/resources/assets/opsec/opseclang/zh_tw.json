@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "帳號",
   "opsec.tab.whitelist": "白名單",
   "opsec.tab.misc": "其他",
+  "opsec.tab.diagnostics": "診斷",
   "opsec.section.clientBrand": "§f§l用戶端品牌",
   "opsec.section.resourcePack": "§f§l資源包保護",
   "opsec.section.keyResolution": "§f§l鍵解析保護",

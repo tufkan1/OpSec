@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "アカウント",
   "opsec.tab.whitelist": "ホワイトリスト",
   "opsec.tab.misc": "その他",
+  "opsec.tab.diagnostics": "診断",
   "opsec.section.clientBrand": "§f§lクライアントブランド",
   "opsec.section.resourcePack": "§f§lリソースパック保護",
   "opsec.section.keyResolution": "§f§lキー解決の保護",

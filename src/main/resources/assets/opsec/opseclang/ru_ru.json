@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "Аккаунты",
   "opsec.tab.whitelist": "Белый список",
   "opsec.tab.misc": "Прочее",
+  "opsec.tab.diagnostics": "Диагностика",
   "opsec.section.clientBrand": "§f§lБренд клиента",
   "opsec.section.resourcePack": "§f§lЗащита наборов ресурсов",
   "opsec.section.keyResolution": "§f§lЗащита разрешения ключей",

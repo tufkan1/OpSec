@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "Tài khoản",
   "opsec.tab.whitelist": "Danh sách trắng",
   "opsec.tab.misc": "Khác",
+  "opsec.tab.diagnostics": "Chẩn đoán",
   "opsec.section.clientBrand": "§f§lThương hiệu Client",
   "opsec.section.resourcePack": "§f§lBảo vệ Gói tài nguyên",
   "opsec.section.keyResolution": "§f§lBảo vệ phân giải khóa",

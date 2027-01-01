@@ -218,34 +218,27 @@ final class OpsecOptionRows {
         return widgets;
     }
 
-    static List<AbstractWidget> misc(SpoofSettings settings, Runnable onChange, Runnable onRefresh) {
+    /** Client-local diagnostics: alerts, logging and debug switches (global settings). */
+    static List<AbstractWidget> diagnostics(SpoofSettings settings, Runnable onChange, Runnable onRefresh) {
         List<AbstractWidget> widgets = new ArrayList<>();
-        
+
         // Alerts & Logging Section
         widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_ALERTS)));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowAlerts())
                 .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_SHOW_ALERTS)))
                 .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_SHOW_ALERTS),
                 (button, value) -> { settings.setShowAlerts(value); onChange.run(); }));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowToasts())
                 .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_SHOW_TOASTS)))
                 .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_SHOW_TOASTS),
                 (button, value) -> { settings.setShowToasts(value); onChange.run(); }));
-        
+
         widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isLogDetections())
                 .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_LOG_DETECTIONS)))
                 .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_LOG_DETECTIONS),
                 (button, value) -> { settings.setLogDetections(value); onChange.run(); }));
-
-        // Server Transfer Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_TRANSFER)));
-
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isReselectRuleOnTransfer())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_RESELECT_RULE_ON_TRANSFER)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_RESELECT_RULE_ON_TRANSFER),
-                (button, value) -> { settings.setReselectRuleOnTransfer(value); onChange.run(); }));
 
         // Debug Section
         widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_DEBUG)));
@@ -263,8 +256,27 @@ final class OpsecOptionRows {
         return widgets;
     }
 
+    static List<AbstractWidget> misc(SpoofSettings settings, Runnable onChange, Runnable onRefresh) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+
+        // Server Transfer Section
+        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_TRANSFER)));
+
+        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isReselectRuleOnTransfer())
+                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_RESELECT_RULE_ON_TRANSFER)))
+                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_RESELECT_RULE_ON_TRANSFER),
+                (button, value) -> { settings.setReselectRuleOnTransfer(value); onChange.run(); }));
+
+        return widgets;
+    }
+
     static List<AbstractWidget> whitelist(SpoofSettings settings, Runnable onChange, Runnable onRefresh) {
         List<AbstractWidget> widgets = new ArrayList<>();
+
+        // The closure that matters to this editor is the one implied by the settings being
+        // edited — not the runtime snapshot, which is built from the effective settings and
+        // can belong to a different rule (or the ANY baseline) while a rule editor is open.
+        ModRegistry.DependencyClosure closure = ModRegistry.closureFor(settings);
 
         // Section header
         widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_MOD_WHITELIST)));
@@ -312,7 +324,7 @@ final class OpsecOptionRows {
                     boolean hasChannels = info != null && info.hasChannels();
                     if (hasChannels) {
                         widgets.add(createSectionHeader("\u00A7a" + modName + OpsecLang.tr(OpsecStrings.WHITELIST_SUFFIX_CHANNELS, info.getChannels().size())));
-                    } else if (ModRegistry.isInDependencyClosure(modId)) {
+                    } else if (closure.contains(modId)) {
                         widgets.add(createSectionHeader("\u00A7a" + modName + OpsecLang.tr(OpsecStrings.WHITELIST_SUFFIX_REQUIRED)));
                     }
                 }
@@ -342,12 +354,12 @@ final class OpsecOptionRows {
 
                     boolean isExplicit = settings.getWhitelistedMods().contains(modId);
                     // Locked ON when pulled in via dep closure; user must release via the depender.
-                    boolean isImplicit = !isExplicit && ModRegistry.isInDependencyClosure(modId);
+                    boolean isImplicit = !isExplicit && closure.contains(modId);
                     final String finalModId = modId;
 
                     Component tooltip = isImplicit
                         ? OpsecLang.component(OpsecStrings.WHITELIST_TOOLTIP_REQUIRED_BY,
-                            finalModId, ModRegistry.resolveRequiringModName(modId))
+                            finalModId, ModRegistry.resolveRequiringModName(closure, modId))
                         : Component.literal(finalModId);
 
                     CycleButton<Boolean> modButton = cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), isExplicit || isImplicit)

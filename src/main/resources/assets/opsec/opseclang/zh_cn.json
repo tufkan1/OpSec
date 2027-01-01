@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "账户",
   "opsec.tab.whitelist": "白名单",
   "opsec.tab.misc": "杂项",
+  "opsec.tab.diagnostics": "诊断",
   "opsec.section.clientBrand": "§f§l客户端品牌",
   "opsec.section.resourcePack": "§f§l资源包保护",
   "opsec.section.keyResolution": "§f§l键解析保护",

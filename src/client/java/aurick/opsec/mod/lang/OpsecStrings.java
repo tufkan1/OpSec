@@ -15,6 +15,7 @@ public final class OpsecStrings {
     public static final String TAB_ACCOUNTS = "opsec.tab.accounts";
     public static final String TAB_WHITELIST = "opsec.tab.whitelist";
     public static final String TAB_MISC = "opsec.tab.misc";
+    public static final String TAB_DIAGNOSTICS = "opsec.tab.diagnostics";
 
     // Settings-menu section headers (values carry their own §-formatting).
     public static final String SECTION_CLIENT_BRAND = "opsec.section.clientBrand";

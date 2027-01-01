@@ -347,27 +347,49 @@ public class ModRegistry {
 
     // ==================== DEPENDENCY CLOSURE ====================
 
-    /** Recompute the closure from the current whitelist. Only DEPENDS edges — RECOMMENDS/SUGGESTS aren't guaranteed loaded and would themselves leak a "claimed-but-absent" fingerprint. */
+    /**
+     * Dependency closure implied by one settings instance, without touching the runtime
+     * state. The whitelist editor needs this for the settings it is editing (e.g. a
+     * rule's scratch copy), which is not necessarily the effective settings that
+     * {@link #rebuildDependencyClosure()} snapshots.
+     */
+    public record DependencyClosure(Set<String> mods, Map<String, String> providers) {
+        public boolean contains(String modId) {
+            return modId != null && mods.contains(modId);
+        }
+    }
+
+    /**
+     * Recompute the closure from the current whitelist. Only DEPENDS edges — RECOMMENDS/SUGGESTS
+     * aren't guaranteed loaded and would themselves leak a "claimed-but-absent" fingerprint.
+     */
     public static void rebuildDependencyClosure() {
-        Set<String> seeds = collectWhitelistSeeds();
+        DependencyClosure closure = closureFor(OpsecConfig.getInstance().getSettings());
+        dependencyClosure = closure.mods();
+        implicitProvider = closure.providers();
+        Opsec.LOGGER.debug(
+            "[ModRegistry] Dep closure rebuilt: {} mods",
+            closure.mods().size()
+        );
+    }
+
+    /** The dependency closure {@code settings} would produce if it were the effective whitelist. */
+    public static DependencyClosure closureFor(SpoofSettings settings) {
+        Set<String> seeds = collectWhitelistSeeds(settings);
         Set<String> closure = ConcurrentHashMap.newKeySet();
         Map<String, String> providers = new ConcurrentHashMap<>();
         for (String seed : seeds) {
             walkDependencies(seed, seed, closure, providers);
             walkUpToJijHost(seed, closure, providers);
         }
-        dependencyClosure = closure;
-        implicitProvider = providers;
-        Opsec.LOGGER.debug(
-            "[ModRegistry] Dep closure rebuilt: {} seeds -> {} mods",
-            seeds.size(), closure.size()
-        );
+        return new DependencyClosure(closure, providers);
     }
 
-    private static Set<String> collectWhitelistSeeds() {
-        OpsecConfig config = OpsecConfig.getInstance();
-        SpoofSettings settings = config.getSettings();
+    private static Set<String> collectWhitelistSeeds(SpoofSettings settings) {
         Set<String> seeds = new HashSet<>();
+        if (settings == null) {
+            return seeds;
+        }
         switch (settings.getWhitelistMode()) {
             case AUTO -> {
                 for (ModInfo info : registry.values()) {
@@ -399,6 +421,14 @@ public class ModRegistry {
     /** Display name of the requiring mod, with a localized fallback for unattributed entries. */
     public static String resolveRequiringModName(String modId) {
         String requiringId = getRequiringMod(modId);
+        return requiringId != null
+            ? getModDisplayName(requiringId)
+            : OpsecLang.tr(OpsecStrings.WHITELIST_REQUIRING_FALLBACK);
+    }
+
+    /** Same as {@link #resolveRequiringModName(String)}, but for a closure snapshot. */
+    public static String resolveRequiringModName(DependencyClosure closure, String modId) {
+        String requiringId = closure != null && modId != null ? closure.providers().get(modId) : null;
         return requiringId != null
             ? getModDisplayName(requiringId)
             : OpsecLang.tr(OpsecStrings.WHITELIST_REQUIRING_FALLBACK);

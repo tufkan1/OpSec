@@ -4,6 +4,7 @@
   "opsec.tab.accounts": "계정",
   "opsec.tab.whitelist": "화이트리스트",
   "opsec.tab.misc": "기타",
+  "opsec.tab.diagnostics": "진단",
   "opsec.section.clientBrand": "§f§l클라이언트 브랜드",
   "opsec.section.resourcePack": "§f§l리소스 팩 보호",
   "opsec.section.keyResolution": "§f§l키 해석 보호",

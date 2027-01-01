@@ -87,6 +87,8 @@ public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
     private boolean versionOutdated;
     private int currentTab = 0;
     private double scrollOffset = 0;
+    /** Index of the Accounts tab in the global settings layout, or -1 in rule-editor mode. */
+    private int accountsTabIndex = -1;
     private List<Tab> tabs;
     // Rule-editor mode: while scratchRule is non-null the tabs edit this working copy
     // and Done writes it back to editingRule (or adds it when newRule).
@@ -135,20 +137,24 @@ public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
         // global baseline (the ANY rule).
         SpoofSettings settings = editMode ? scratchRule.getSettings() : config.getGlobalSettings();
 
+        this.accountsTabIndex = -1;
         if (editMode) {
-            this.tabs = List.of(
-                createRuleIdentityTab(scratchRule),
-                createProtectionTab(settings),
-                createWhitelistTab(settings),
-                createMiscTab(settings)
-            );
+            // The ANY (Basic) rule has no editable identity, so it gets only the option tabs.
+            List<Tab> ruleTabs = new ArrayList<>();
+            if (!scratchRule.isAnyRule()) {
+                ruleTabs.add(createRuleIdentityTab(scratchRule));
+            }
+            ruleTabs.add(createProtectionTab(settings));
+            ruleTabs.add(createWhitelistTab(settings));
+            ruleTabs.add(createMiscTab(settings));
+            this.tabs = List.copyOf(ruleTabs);
         } else {
+            // Global settings only: per-rule options live in the rule editor.
             this.tabs = List.of(
-                createProtectionTab(settings),
-                createWhitelistTab(settings),
-                createMiscTab(settings),
+                createDiagnosticsTab(settings),
                 createAccountsTab()
             );
+            this.accountsTabIndex = 1;
         }
         
         //? if >=26.4 {
@@ -179,8 +185,8 @@ public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
                     .width(150)
                     .build();
         } else {
-            // Accounts tab is index 3 - reset button doesn't apply to accounts
-            boolean isAccountsTab = this.currentTab == 3;
+            // Reset doesn't apply to the Accounts tab
+            boolean isAccountsTab = this.currentTab == this.accountsTabIndex;
             this.resetButton = Button.builder(Component.translatable("controls.reset"), button -> {
                 SpoofSettings defaults = new SpoofSettings();
                 settings.copyFrom(defaults);
@@ -253,6 +259,11 @@ public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
     private Tab createMiscTab(SpoofSettings settings) {
         return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_MISC),
                 OpsecOptionRows.misc(settings, config::save, this::refreshScreen));
+    }
+
+    private Tab createDiagnosticsTab(SpoofSettings settings) {
+        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_DIAGNOSTICS),
+                OpsecOptionRows.diagnostics(settings, config::save, this::refreshScreen));
     }
 
     private Tab createWhitelistTab(SpoofSettings settings) {
@@ -920,10 +931,10 @@ public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
     @Override
     public void tick() {
         super.tick();
-        // Update reset button state based on current tab (Accounts tab = index 3)
+        // Update reset button state based on current tab
         if (this.resetButton != null) {
             int currentTabIndex = getCurrentTabIndex();
-            boolean isAccountsTab = currentTabIndex == 3;
+            boolean isAccountsTab = this.accountsTabIndex >= 0 && currentTabIndex == this.accountsTabIndex;
             this.resetButton.active = !isAccountsTab;
         }
         
