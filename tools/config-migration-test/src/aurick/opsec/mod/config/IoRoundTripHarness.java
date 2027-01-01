@@ -20,7 +20,8 @@ public final class IoRoundTripHarness {
     private static int failed = 0;
 
     public static void main(String[] args) throws IOException {
-        Path configDir = Path.of(System.getProperty("opsec.test.configDir", "/tmp/opencode/harness/config"));
+        Path configDir = Path.of(System.getProperty("opsec.test.configDir",
+                Path.of(System.getProperty("java.io.tmpdir"), "opsec-harness", "config").toString()));
         Files.createDirectories(configDir);
         Path configFile = configDir.resolve("opsec.json");
 

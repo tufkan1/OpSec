@@ -116,7 +116,7 @@ public abstract class ClientPacketListenerMixin {
             }
             port = inet.getPort();
         }
-        OpsecConfig.getInstance().setCurrentServer(ip, port, ip);
+        OpsecConfig.getInstance().setCurrentServer(null, port, ip);
 
         // Schedule port scan summary after 2 seconds
         opsec$pendingTask = opsec$getScheduler().schedule(() -> {

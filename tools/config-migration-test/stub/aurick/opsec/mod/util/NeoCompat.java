@@ -9,7 +9,8 @@ public final class NeoCompat {
     }
 
     public static Path getConfigDir() {
-        return Path.of(System.getProperty("opsec.test.configDir", "/tmp/opencode/harness/config"));
+        return Path.of(System.getProperty("opsec.test.configDir",
+                Path.of(System.getProperty("java.io.tmpdir"), "opsec-harness", "config").toString()));
     }
 
     public static boolean isModLoaded(String id) {

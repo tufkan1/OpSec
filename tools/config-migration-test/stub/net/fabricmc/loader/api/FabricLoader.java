@@ -15,7 +15,8 @@ public final class FabricLoader {
 
     public static FabricLoader getInstance() {
         if (instance == null) {
-            instance = new FabricLoader(Path.of(System.getProperty("opsec.test.configDir", "/tmp/opencode/harness/config")));
+            instance = new FabricLoader(Path.of(System.getProperty("opsec.test.configDir",
+                Path.of(System.getProperty("java.io.tmpdir"), "opsec-harness", "config").toString())));
         }
         return instance;
     }

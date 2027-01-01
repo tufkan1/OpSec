@@ -328,6 +328,10 @@ public class ServerRule {
         if (v.isEmpty() || v.length() > 253) {
             return false;
         }
+        // The one single-label hostname users actually type: local test servers.
+        if (v.equals("localhost")) {
+            return true;
+        }
         String[] labels = v.split("\\.", -1);
         if (labels.length < 2) {
             return false;

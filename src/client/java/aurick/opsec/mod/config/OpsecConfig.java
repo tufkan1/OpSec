@@ -36,8 +36,8 @@ public class OpsecConfig {
 
     /** Current config schema version. A file without a {@code version} key is v1 and is
      *  migrated on load; a file newer than this is refused and left untouched.
-     *  v3 dropped the separate accent-color field in favour of a color code at the
-     *  front of the HUD text. */
+     *  v3 replaced the flat serverProfiles map with the ordered serverRules list and
+     *  the ANY fallback rule. */
     public static final int CONFIG_VERSION = 3;
 
     // Chat signing and telemetry blocking overlap with dedicated mods. When one is
@@ -96,6 +96,10 @@ public class OpsecConfig {
     // matched from the typed hostname alone.
     private volatile ServerRule pendingRule = null;
 
+    // The address the player typed for the attempt being set up. Login only knows the
+    // socket address, so this is promoted into currentServer once the login succeeds.
+    private volatile String pendingHost = null;
+
     // The rule a server-initiated transfer is pinned to, and the address that transfer
     // names. Set just before the old connection is closed (closing it drops that
     // server's rule) and consumed by the rule lookup for that one address.
@@ -114,15 +118,6 @@ public class OpsecConfig {
 
     /** True when the config file is newer than this build understands; it is then never written. */
     private boolean readOnly = false;
-
-    /**
-     * Legacy v1 profiles whose key was a resolved IP address. Per-server rules match
-     * the address the player types, so an IP-keyed profile only ever applies to a
-     * literal-IP connection. Whether to convert it or leave it out is the user's
-     * call, so it is held here until they decide.
-     */
-
-    /** True while the legacy-profile decision is outstanding; the file is not written then. */
 
     private OpsecConfig() {
         load();
@@ -170,6 +165,7 @@ public class OpsecConfig {
 
     public void load() {
         readOnly = false;
+        dirty = false;
         if (!Files.exists(CONFIG_PATH)) {
             Opsec.LOGGER.info("[OpSec] Creating default config");
             // The file must be written with the invariant already satisfied: exactly one
@@ -562,36 +558,20 @@ public class OpsecConfig {
         return any.getSettings();
     }
 
-    /** The rules the user can edit — every rule except the mandatory ANY fallback. */
-    public List<ServerRule> getEditableRules() {
-        List<ServerRule> editable = new ArrayList<>();
-        for (ServerRule rule : serverRules) {
-            if (!rule.isAnyRule()) {
-                editable.add(rule);
-            }
-        }
-        return editable;
-    }
-
-    /** True when the config file is newer than this build understands and is never written. */
-    public boolean isReadOnly() {
-        return readOnly;
-    }
-
 
     /**
      * Records the active server and swaps the active {@link #settings} to the settings of
      * the first rule that matches it (falls back to {@link #getGlobalSettings()} when no rule
      * matches).
      *
-     * <p>Divergence from OpSec-Enhanced: this build has no connection-address capture, so the
-     * typed host is not available here. The rule selected at {@code startConnecting} from the
-     * typed address is still pending at this point and is promoted directly; only when no
-     * attempt selected one (e.g. a connection opened without the connect screen) does the
-     * match run again against the socket-derived address, which is the only matching key an
-     * IP rule can see.</p>
+     * <p>Login only supplies the socket address; the host the player typed was recorded
+     * when the attempt started ({@link #beginConnectionAttempt}) and is promoted here, so
+     * the UI and the rule list keep showing the address the player actually typed. The
+     * rule selected from that typed address is still pending at this point and is
+     * promoted directly; only when no attempt recorded one (a connection opened without
+     * the connect screen) does the match run again against the socket-derived address.</p>
      *
-     * @param host the address the player typed, {@code null} when disconnected
+     * @param host the address the player typed, {@code null} when disconnected or unknown
      * @param port the port that was connected to, {@code 0} when unknown
      * @param ip   the address the connection resolved to, may be {@code null}
      */
@@ -602,6 +582,7 @@ public class OpsecConfig {
             this.currentServerIp = null;
             this.currentServerPort = 0;
             this.activeRule = null;
+            this.pendingHost = null;
             // The pending rule is deliberately left alone here: a new attempt may already
             // be under way while the previous connection is still closing, and discarding
             // the new attempt's rule would hand the wrong settings to the packets of the
@@ -609,15 +590,18 @@ public class OpsecConfig {
             refreshEffectiveSettings();
             return;
         }
-        this.currentServer = host != null ? host : ip;
+        String typedHost = host != null ? host : pendingHost;
+        this.currentServer = typedHost != null ? typedHost : ip;
         this.currentServerIp = ip;
         this.currentServerPort = port;
         ServerRule pending = pendingRule;
-        ServerRule matched = pending != null ? pending : findMatchingRule(host, port);
+        ServerRule matched = pending != null ? pending
+                : findMatchingRule(typedHost != null ? typedHost : ip, port);
         this.activeRule = matched;
         // The login succeeded, so the attempt is over: the connected server's rule is
         // the one that applies from here on.
         this.pendingRule = null;
+        this.pendingHost = null;
         this.pinnedRule = null;
         this.pinnedHost = null;
         this.pinnedPort = 0;
@@ -645,27 +629,15 @@ public class OpsecConfig {
     }
 
     /**
-     * The settings that apply to one address, without touching the active settings.
-     *
-     * <p>Used by the consumers that run while a connection is being set up: they must see
-     * the rule of the server that is being opened, not the rule of the server that was
-     * connected before. The ANY rule is the fallback when the address matches nothing.</p>
-     */
-    public SpoofSettings settingsForTarget(String host, int port) {
-        ServerRule matched = findMatchingRule(host, port);
-        return matched != null ? matched.getSettings() : getGlobalSettings();
-    }
-
-    /**
      * Selects the rule that matches an address the player is about to connect to.
      *
-     * <p>The rule has to be picked before the connection is opened: the game proxy and
-     * the client-information normalizer both run while the connection is still being set
-     * up, and they would otherwise read the global baseline instead of the server's own
-     * rule. Unlike {@link #setCurrentServer(String, int, String)} this does not record
-     * the server as connected -- that only happens once the login succeeds -- and it
-     * only fills the pending slot, so a failed or cancelled attempt can be discarded
-     * again without disturbing the connected server's rule.</p>
+     * <p>The rule has to be picked before the connection is opened: the packet handlers
+     * that run while the connection is being set up read the active settings and would
+     * otherwise see the global baseline instead of the server's own rule. Unlike
+     * {@link #setCurrentServer(String, int, String)} this does not record the server as
+     * connected -- that only happens once the login succeeds -- and it only fills the
+     * pending slot, so a failed or cancelled attempt can be discarded again without
+     * disturbing the connected server's rule.</p>
      *
      * @param host the address the player typed
      * @param port the port that is being connected to
@@ -701,6 +673,7 @@ public class OpsecConfig {
             this.pinnedPort = 0;
             this.pinConsumed = false;
         }
+        this.pendingHost = asciiHost(host);
         selectRuleFor(host, port);
     }
 
@@ -779,6 +752,7 @@ public class OpsecConfig {
      * server-list ping would read it as if it belonged to the pinged server.</p>
      */
     public void clearPendingRule() {
+        this.pendingHost = null;
         if (pinConsumed) {
             this.pinnedRule = null;
             this.pinnedHost = null;
@@ -797,23 +771,9 @@ public class OpsecConfig {
         return currentServer;
     }
 
-    /**
-     * The current server in its normalized form (lower-case, default port removed) — the
-     * key the pack-cache buckets and the trust list are keyed by, so that the same server
-     * always lands in the same bucket regardless of how its address was typed.
-     */
-    public String getCurrentServerKey() {
-        return currentServer == null ? null : normalizeAddress(currentServer);
-    }
-
     /** The address the current connection resolved to, or null when unknown. */
     public String getCurrentServerIp() {
         return currentServerIp;
-    }
-
-    /** The port of the current connection, or 0 when unknown. */
-    public int getCurrentServerPort() {
-        return currentServerPort;
     }
 
     /** True while actually connected to a server. */
@@ -824,20 +784,6 @@ public class OpsecConfig {
     /** The rule that matched the current connection, or null when none did. */
     public ServerRule getActiveRule() {
         return pendingRule != null ? pendingRule : activeRule;
-    }
-
-    /** True when an EXACT rule exists for the address of the current connection. */
-    public boolean hasServerRule() {
-        if (!serverConnected || currentServer == null) {
-            return false;
-        }
-        for (ServerRule rule : serverRules) {
-            if (rule.getMatchType() == ServerRule.MatchType.EXACT
-                    && rule.getPattern().equalsIgnoreCase(currentServer)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** The rules in priority order — the first entry is evaluated first. */
@@ -953,64 +899,6 @@ public class OpsecConfig {
         return -1;
     }
 
-    /**
-     * Snapshots whatever settings are currently active into an EXACT rule for the address
-     * of the current connection, and makes that snapshot the active settings going forward.
-     */
-    public void saveCurrentAsServerRule() {
-        if (!serverConnected || currentServer == null) {
-            return;
-        }
-        for (ServerRule rule : serverRules) {
-            if (rule.getMatchType() == ServerRule.MatchType.EXACT
-                    && rule.getPattern().equalsIgnoreCase(currentServer)) {
-                rule.copySettingsFrom(this.settings);
-                this.activeRule = rule;
-                refreshEffectiveSettings();
-                save();
-                return;
-            }
-        }
-        ServerRule rule = new ServerRule(ServerRule.MatchType.EXACT, currentServer);
-        rule.copySettingsFrom(this.settings);
-        int anyIndex = indexOfAnyRule();
-        if (anyIndex < 0) {
-            serverRules.add(rule);
-        } else {
-            serverRules.add(anyIndex, rule);
-        }
-        this.activeRule = rule;
-        refreshEffectiveSettings();
-        save();
-    }
-
-    public void removeServerRuleForCurrentServer() {
-        if (!serverConnected || currentServer == null) {
-            return;
-        }
-        for (ServerRule rule : serverRules) {
-            if (rule.getMatchType() == ServerRule.MatchType.EXACT
-                    && rule.getPattern().equalsIgnoreCase(currentServer)) {
-                serverRules.remove(rule);
-                if (pendingRule == rule) {
-                    pendingRule = null;
-                }
-                if (activeRule == rule) {
-                    activeRule = null;
-                }
-                if (pinnedRule == rule) {
-                    pinnedRule = null;
-                    pinnedHost = null;
-                    pinnedPort = 0;
-                    pinConsumed = false;
-                }
-                refreshEffectiveSettings();
-                save();
-                return;
-            }
-        }
-    }
-
     // Identity protection
     /**
      * Whether the brand string should be overridden to "vanilla". Only true when
@@ -1077,14 +965,6 @@ public class OpsecConfig {
 
     public boolean shouldStripPack() {
         return !EXPLOIT_PREVENTER_LOADED;
-    }
-
-    /** The consent overlay prompt should show for an incoming push. */
-    public boolean shouldShowPackOverlay() {
-        return (
-            !EXPLOIT_PREVENTER_LOADED &&
-            settings.getPackStripMode() == SpoofSettings.StripMode.ASK
-        );
     }
 
     // Alerts and logging

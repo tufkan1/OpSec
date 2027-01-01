@@ -20,7 +20,8 @@ public final class HostileInputHarness {
     private static int failed = 0;
 
     public static void main(String[] args) throws IOException {
-        Path configDir = Path.of(System.getProperty("opsec.test.configDir", "/tmp/opencode/harness/config"));
+        Path configDir = Path.of(System.getProperty("opsec.test.configDir",
+                Path.of(System.getProperty("java.io.tmpdir"), "opsec-harness", "config").toString()));
         Files.createDirectories(configDir);
         Path configFile = configDir.resolve("opsec.json");
 
@@ -45,12 +46,6 @@ public final class HostileInputHarness {
                 "{\"version\": 3, \"settings\": {\"spoofAsVanilla\": {}}}");
         survives(config, configFile, "a settings block with a non-string skipped-update version",
                 "{\"version\": 3, \"settings\": {\"skippedUpdateVersion\": {}}}");
-        survives(config, configFile, "a settings block with a non-array brand history",
-                "{\"version\": 3, \"settings\": {\"lunarBrandHistory\": {}}}");
-        survives(config, configFile, "a settings block with a non-object accent colour",
-                "{\"version\": 3, \"settings\": {\"accentColor\": {}}}");
-        survives(config, configFile, "a settings block with a non-boolean HUD switch",
-                "{\"version\": 3, \"settings\": {\"showHudIndicator\": {}}}");
 
         // The rule list.
         survives(config, configFile, "a rule list that is an object",
@@ -71,14 +66,6 @@ public final class HostileInputHarness {
                 "{\"version\": 1, \"serverProfiles\": []}");
         survives(config, configFile, "a profile map with an array value",
                 "{\"version\": 1, \"serverProfiles\": {\"a.example.com\": []}}");
-
-        // The trusted-server list.
-        survives(config, configFile, "a trusted-server list that is an object",
-                "{\"version\": 3, \"packCacheTrustedServers\": {}}");
-        survives(config, configFile, "a trusted-server list with an object in it",
-                "{\"version\": 3, \"packCacheTrustedServers\": [{}]}");
-        survives(config, configFile, "a trusted-server list with a null in it",
-                "{\"version\": 3, \"packCacheTrustedServers\": [null]}");
 
         // The file itself.
         survives(config, configFile, "a file that is only whitespace",

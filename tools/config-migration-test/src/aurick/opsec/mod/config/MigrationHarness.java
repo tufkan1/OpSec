@@ -22,7 +22,8 @@ public final class MigrationHarness {
     private static int failed = 0;
 
     public static void main(String[] args) throws IOException {
-        Path configDir = Path.of(System.getProperty("opsec.test.configDir", "/tmp/opencode/harness/config"));
+        Path configDir = Path.of(System.getProperty("opsec.test.configDir",
+                Path.of(System.getProperty("java.io.tmpdir"), "opsec-harness", "config").toString()));
         Files.createDirectories(configDir);
         Path configFile = configDir.resolve("opsec.json");
 
@@ -84,9 +85,11 @@ public final class MigrationHarness {
                         && ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "[2001:db8::1]:25565"));
         check("validation: a bare IPv6 literal is rejected",
                 !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "2001:db8::1"));
-        check("validation: single-label names and empty labels are rejected",
-                !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "localhost")
-                        && !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "s1dd")
+        check("validation: localhost is accepted",
+                ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "localhost")
+                        && ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "localhost:25565"));
+        check("validation: other single-label names and empty labels are rejected",
+                !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "s1dd")
                         && !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "a..b.com")
                         && !ServerRule.isValidPattern(ServerRule.MatchType.EXACT, "example"));
         check("validation: a numeric TLD is rejected",
