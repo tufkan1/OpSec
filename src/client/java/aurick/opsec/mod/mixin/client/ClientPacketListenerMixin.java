@@ -11,6 +11,7 @@ import aurick.opsec.mod.protection.PackStripOverlay;
 import aurick.opsec.mod.protection.TranslationProtectionHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.Connection;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.chat.MessageSignature;
 import net.minecraft.network.chat.SignedMessageBody;
@@ -31,6 +32,9 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -97,20 +101,22 @@ public abstract class ClientPacketListenerMixin {
         original.call(instance, listener);
     }
 
-    @Inject(method = "handleLogin", at = @At("TAIL"))
+    // Establish the connected server's rule before login swaps the screen: removing the
+    // connect screen discards the pending rule.
+    @Inject(method = "handleLogin", at = @At("HEAD"))
     private void onLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
         ClientPacketListener listener = (ClientPacketListener)(Object)this;
-        String serverAddress = listener.getConnection().getRemoteAddress().toString();
-
-        if (serverAddress.startsWith("/")) {
-            serverAddress = serverAddress.substring(1);
+        Connection connection = listener.getConnection();
+        String ip = null;
+        int port = 0;
+        SocketAddress remote = connection.getRemoteAddress();
+        if (remote instanceof InetSocketAddress inet) {
+            if (inet.getAddress() != null) {
+                ip = inet.getAddress().getHostAddress();
+            }
+            port = inet.getPort();
         }
-        int colonIndex = serverAddress.lastIndexOf(':');
-        if (colonIndex > 0) {
-            serverAddress = serverAddress.substring(0, colonIndex);
-        }
-
-        OpsecConfig.getInstance().setCurrentServer(serverAddress);
+        OpsecConfig.getInstance().setCurrentServer(ip, port, ip);
 
         // Schedule port scan summary after 2 seconds
         opsec$pendingTask = opsec$getScheduler().schedule(() -> {
@@ -161,7 +167,7 @@ public abstract class ClientPacketListenerMixin {
         opsec$shutdownScheduler();
         PrivacyLogger.resetPortScanTracking();
         PrivacyLogger.clearCooldowns();
-        OpsecConfig.getInstance().setCurrentServer(null);
+        OpsecConfig.getInstance().setCurrentServer(null, 0, null);
         PackStripHandler.clearAll();
         PackStripOverlay.clearQueue();
     }
