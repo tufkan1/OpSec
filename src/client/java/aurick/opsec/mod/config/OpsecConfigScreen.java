@@ -21,6 +21,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -52,11 +53,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
-public class OpsecConfigScreen extends Screen {
-    private static final Function<Boolean, Component> COLORED_BOOL_TO_TEXT = b -> 
-        Boolean.TRUE.equals(b) 
-            ? Component.literal("\u00A7aON") 
-            : Component.literal("\u00A7cOFF");
+public class OpsecConfigScreen extends Screen implements OpsecScreens.Marker {
     
     // Track which account is currently logging in (null = none)
     private static volatile String loggingInAccountUuid = null;
@@ -68,15 +65,6 @@ public class OpsecConfigScreen extends Screen {
     // Helper method to create CycleButton builder with values in correct order
     // API changed in 1.21.11 - builder() now requires a default value parameter and doesn't have withInitialValue()
     // IMPORTANT: withValues() must be called BEFORE withInitialValue() for the initial value to work (pre-1.21.11)
-    //? if >=1.21.11 {
-    /*private static <T> CycleButton.Builder<T> cycleBuilder(Function<T, Component> valueToText, List<T> values, T initialValue) {
-        return CycleButton.<T>builder(valueToText, initialValue).withValues(values);
-    }*/
-    //?} else {
-    private static <T> CycleButton.Builder<T> cycleBuilder(Function<T, Component> valueToText, List<T> values, T initialValue) {
-        return CycleButton.<T>builder(valueToText).withValues(values).withInitialValue(initialValue);
-    }
-    //?}
     
     private final Screen parent;
     private final OpsecConfig config;
@@ -100,6 +88,12 @@ public class OpsecConfigScreen extends Screen {
     private int currentTab = 0;
     private double scrollOffset = 0;
     private List<Tab> tabs;
+    // Rule-editor mode: while scratchRule is non-null the tabs edit this working copy
+    // and Done writes it back to editingRule (or adds it when newRule).
+    private final ServerRule editingRule;
+    private final ServerRule scratchRule;
+    private final boolean newRule;
+    private StringWidget rulePatternError;
 
     //? if <1.20.3 {
     /*// 1.20.1 / 1.20.2: Tab.visitChildren only accepts AbstractWidget, but
@@ -119,24 +113,43 @@ public class OpsecConfigScreen extends Screen {
     }
 
     public OpsecConfigScreen(Screen parent, int initialTab, double scrollOffset) {
+        this(parent, initialTab, scrollOffset, null, null, false);
+    }
+
+    public OpsecConfigScreen(Screen parent, int initialTab, double scrollOffset,
+            ServerRule editingRule, ServerRule scratchRule, boolean newRule) {
         super(OpsecLang.component(OpsecStrings.CONFIG_TITLE));
         this.parent = parent;
         this.config = OpsecConfig.getInstance();
         this.currentTab = initialTab;
         this.scrollOffset = scrollOffset;
+        this.editingRule = editingRule;
+        this.scratchRule = scratchRule;
+        this.newRule = newRule;
     }
     
     @Override
     protected void init() {
-        // Build tabs with current settings
-        SpoofSettings settings = config.getSettings();
-        
-        this.tabs = List.of(
-            createProtectionTab(settings),
-            createWhitelistTab(settings),
-            createMiscTab(settings),
-            createAccountsTab()
-        );
+        boolean editMode = scratchRule != null;
+        // In edit mode the tabs edit the scratch rule; in normal mode they edit the
+        // global baseline (the ANY rule).
+        SpoofSettings settings = editMode ? scratchRule.getSettings() : config.getGlobalSettings();
+
+        if (editMode) {
+            this.tabs = List.of(
+                createRuleIdentityTab(scratchRule),
+                createProtectionTab(settings),
+                createWhitelistTab(settings),
+                createMiscTab(settings)
+            );
+        } else {
+            this.tabs = List.of(
+                createProtectionTab(settings),
+                createWhitelistTab(settings),
+                createMiscTab(settings),
+                createAccountsTab()
+            );
+        }
         
         //? if >=26.4 {
         /*net.minecraft.client.gui.components.tabs.MenuTabBar.Builder tabBarBuilder =
@@ -158,27 +171,36 @@ public class OpsecConfigScreen extends Screen {
         this.tabWidget.selectTab(this.currentTab, false);
         
         // Create footer buttons
-        // Accounts tab is index 3 - reset button doesn't apply to accounts
-        boolean isAccountsTab = this.currentTab == 3;
-        this.resetButton = Button.builder(Component.translatable("controls.reset"), button -> {
-            SpoofSettings defaults = new SpoofSettings();
-            settings.copyFrom(defaults);
-            config.save();
-            UpdateChecker.resetShown();
-            JarIntegrityChecker.resetShown();
-            refreshScreen();
-        }).width(150)
-          .tooltip(Tooltip.create(OpsecLang.component(isAccountsTab
-                  ? OpsecStrings.BUTTON_RESET_DISABLED_TOOLTIP
-                  : OpsecStrings.BUTTON_RESET_TOOLTIP)))
-          .build();
-        
-        // Disable reset button on Accounts tab
-        this.resetButton.active = !isAccountsTab;
-        
-        this.doneButton = Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
-                .width(150)
-                .build();
+        if (editMode) {
+            this.resetButton = Button.builder(CommonComponents.GUI_CANCEL, button -> exitRuleEditor())
+                    .width(150)
+                    .build();
+            this.doneButton = Button.builder(OpsecLang.component(OpsecStrings.RULES_SAVE), button -> saveRuleEdit())
+                    .width(150)
+                    .build();
+        } else {
+            // Accounts tab is index 3 - reset button doesn't apply to accounts
+            boolean isAccountsTab = this.currentTab == 3;
+            this.resetButton = Button.builder(Component.translatable("controls.reset"), button -> {
+                SpoofSettings defaults = new SpoofSettings();
+                settings.copyFrom(defaults);
+                config.save();
+                UpdateChecker.resetShown();
+                JarIntegrityChecker.resetShown();
+                refreshScreen();
+            }).width(150)
+              .tooltip(Tooltip.create(OpsecLang.component(isAccountsTab
+                      ? OpsecStrings.BUTTON_RESET_DISABLED_TOOLTIP
+                      : OpsecStrings.BUTTON_RESET_TOOLTIP)))
+              .build();
+
+            // Disable reset button on Accounts tab
+            this.resetButton.active = !isAccountsTab;
+
+            this.doneButton = Button.builder(CommonComponents.GUI_DONE, button -> this.onClose())
+                    .width(150)
+                    .build();
+        }
         
         //? if >=1.20.3 {
         LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(8));
@@ -218,210 +240,88 @@ public class OpsecConfigScreen extends Screen {
             this.versionLabel.setTooltip(Tooltip.create(OpsecLang.component(OpsecStrings.VERSION_TOOLTIP_UPTODATE)));
         }
         this.addRenderableWidget(this.versionLabel);
+        validateRulePattern();
     }
+    
+    
     
     private Tab createProtectionTab(SpoofSettings settings) {
-        List<AbstractWidget> widgets = new ArrayList<>();
-
-        // Client Brand Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_CLIENT_BRAND)));
-
-        if (OpsecConfig.EXPLOIT_PREVENTER_LOADED) {
-            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.EP_MANAGED_HEADER)));
-            widgets.add(createEPManagedToggle(OpsecLang.component(OpsecStrings.OPTION_SPOOF_AS_VANILLA)));
-        } else {
-            widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isSpoofAsVanilla())
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.OPTION_SPOOF_AS_VANILLA_TOOLTIP)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_SPOOF_AS_VANILLA),
-                        (button, value) -> {
-                            // setSpoofAsVanilla snapshots / restores whitelistMode around
-                            // the implicit Block-All override (see SpoofSettings).
-                            settings.setSpoofAsVanilla(value);
-                            config.save();
-                            refreshScreen();
-                    }));
-        }
-
-        // Resource Pack Protection Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_RESOURCE_PACK)));
-
-        if (OpsecConfig.EXPLOIT_PREVENTER_LOADED) {
-            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.EP_MANAGED_HEADER)));
-            if (OpsecConfig.MC_VERSION_HAS_MULTI_PACK) {
-                widgets.add(createEPManagedToggle(OpsecLang.component(OpsecStrings.OPTION_ISOLATE_PACK_CACHE)));
-            }
-            if (OpsecConfig.MC_VERSION_HAS_BLOCK_LOCAL_URLS) {
-                widgets.add(createEPManagedToggle(OpsecLang.component(OpsecStrings.OPTION_BLOCK_LOCAL_PACK_URLS)));
-            }
-        } else {
-            if (OpsecConfig.MC_VERSION_HAS_MULTI_PACK) {
-                widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isIsolatePackCache())
-                        .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_ISOLATE_PACK_CACHE)))
-                        .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_ISOLATE_PACK_CACHE),
-                        (button, value) -> { settings.setIsolatePackCache(value); config.save(); }));
-            }
-
-            if (OpsecConfig.MC_VERSION_HAS_BLOCK_LOCAL_URLS) {
-                widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isBlockLocalPackUrls())
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_BLOCK_LOCAL_PACK_URLS)))
-                        .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_BLOCK_LOCAL_PACK_URLS),
-                        (button, value) -> { settings.setBlockLocalPackUrls(value); config.save(); }));
-            }
-
-            // Bypass Server Pack Requirement (tri-state: MANUAL / ASK / ALWAYS_ON)
-            widgets.add(cycleBuilder(
-                    (SpoofSettings.StripMode m) -> switch (m) {
-                        case MANUAL    -> OpsecLang.component(OpsecStrings.PACKSTRIP_MODE_MANUAL);
-                        case ASK       -> OpsecLang.component(OpsecStrings.PACKSTRIP_MODE_ASK);
-                        case ALWAYS_ON -> OpsecLang.component(OpsecStrings.PACKSTRIP_MODE_ALWAYS_ON);
-                    },
-                    List.of(SpoofSettings.StripMode.values()),
-                    settings.getPackStripMode())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(switch (v) {
-                    case MANUAL    -> OpsecStrings.PACKSTRIP_MODE_MANUAL_TOOLTIP;
-                    case ASK       -> OpsecStrings.PACKSTRIP_MODE_ASK_TOOLTIP;
-                    case ALWAYS_ON -> OpsecStrings.PACKSTRIP_MODE_ALWAYS_ON_TOOLTIP;
-                })))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_PACK_STRIP_MODE),
-                    (button, value) -> {
-                        settings.setPackStripMode(value);
-                        config.save();
-                    }));
-        }
-
-        // Strip mod shader overrides — interactive even under EP (EP does not cover this attack).
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isStripModShaders())
-            .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_STRIP_MOD_SHADERS)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_STRIP_MOD_SHADERS),
-                (button, value) -> { settings.setStripModShaders(value); config.save(); }));
-
-        widgets.add(Button.builder(OpsecLang.component(OpsecStrings.OPTION_CLEAR_CACHE), button -> {
-                ResourcePackGuard.clearAllCaches();
-            }).size(230, 20)
-          .tooltip(Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_CLEAR_CACHE)))
-          .build());
-
-        // Key Resolution Protection Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_KEY_RESOLUTION)));
-
-        if (OpsecConfig.EXPLOIT_PREVENTER_LOADED) {
-            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.EP_MANAGED_HEADER)));
-            widgets.add(createEPManagedToggle(OpsecLang.component(OpsecStrings.OPTION_KEY_RESOLUTION_SPOOFING)));
-        } else {
-            widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isTranslationProtectionEnabled())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_KEY_RESOLUTION_SPOOFING)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_KEY_RESOLUTION_SPOOFING),
-                        (button, value) -> {
-                            settings.setTranslationProtection(value);
-                            config.save();
-                            refreshScreen();
-                    }));
-
-            // Only show sub-options when translation protection is enabled
-            if (settings.isTranslationProtectionEnabled()) {
-                widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isFakeDefaultKeybinds())
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_FAKE_DEFAULT_KEYBINDS)))
-                        .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_FAKE_DEFAULT_KEYBINDS),
-                            (button, value) -> {
-                                settings.setFakeDefaultKeybinds(value);
-                                config.save();
-                        }));
-
-                //? if <26.1 {
-                widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isMeteorFix())
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_METEOR_FIX)))
-                        .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_METEOR_FIX),
-                            (button, value) -> {
-                                settings.setMeteorFix(value);
-                                config.save();
-                                refreshScreen();
-                        }));
-
-                // Show warning only when setting differs from what was applied at startup
-                if (MeteorMixinCanceller.needsRestart(settings.isMeteorFix())) {
-                    widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_RESTART_WARNING)));
-                }
-                //?}
-            }
-        }
-
-        // Privacy & Security Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_PRIVACY)));
-
-        // Tracks the "Managed by X" header most recently emitted so adjacent managed
-        // controls sharing a manager don't repeat it; null once a real control breaks the run.
-        String lastManagedHeader = null;
-
-        // Chat signing \u2014 defer to No Chat Reports / No Prying Eyes when present.
-        if (OpsecConfig.CHAT_SIGNING_MANAGED_EXTERNALLY) {
-            String manager = OpsecConfig.chatSigningManagerName();
-            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.COMPAT_MANAGED_HEADER, manager)));
-            lastManagedHeader = manager;
-            widgets.add(createManagedToggle(OpsecLang.component(OpsecStrings.OPTION_CHAT_SIGNING),
-                    OpsecLang.component(OpsecStrings.COMPAT_MANAGED_TOOLTIP, manager)));
-        } else {
-            widgets.add(cycleBuilder(SigningModeDisplay::getDisplayName, List.of(SpoofSettings.SigningMode.values()), settings.getSigningMode())
-                    .withTooltip(v -> Tooltip.create(SigningModeDisplay.getTooltip(v)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_CHAT_SIGNING),
-                    (button, value) -> { settings.setSigningMode(value); config.save(); }));
-        }
-
-        // Telemetry blocking \u2014 defer to No Chat Reports / No Prying Eyes when present.
-        if (OpsecConfig.TELEMETRY_MANAGED_EXTERNALLY) {
-            String manager = OpsecConfig.telemetryManagerName();
-            // Reuse the header above when the control directly preceding shares this manager.
-            if (!manager.equals(lastManagedHeader)) {
-                widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.COMPAT_MANAGED_HEADER, manager)));
-            }
-            widgets.add(createManagedToggle(OpsecLang.component(OpsecStrings.OPTION_DISABLE_TELEMETRY),
-                    OpsecLang.component(OpsecStrings.COMPAT_MANAGED_TOOLTIP, manager)));
-        } else {
-            widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isDisableTelemetry())
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_DISABLE_TELEMETRY)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_DISABLE_TELEMETRY),
-                    (button, value) -> { settings.setDisableTelemetry(value); config.save(); }));
-        }
-
-        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_PROTECTION), widgets);
+        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_PROTECTION),
+                OpsecOptionRows.protection(settings, config::save, this::refreshScreen));
     }
-    
+
     private Tab createMiscTab(SpoofSettings settings) {
-        List<AbstractWidget> widgets = new ArrayList<>();
-        
-        // Alerts & Logging Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_ALERTS)));
-        
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowAlerts())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_SHOW_ALERTS)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_SHOW_ALERTS),
-                (button, value) -> { settings.setShowAlerts(value); config.save(); }));
-        
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isShowToasts())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_SHOW_TOASTS)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_SHOW_TOASTS),
-                (button, value) -> { settings.setShowToasts(value); config.save(); }));
-        
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isLogDetections())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_LOG_DETECTIONS)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_LOG_DETECTIONS),
-                (button, value) -> { settings.setLogDetections(value); config.save(); }));
-
-        // Debug Section
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_DEBUG)));
-
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isDebugAlerts())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_DEBUG_ALERTS)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_DEBUG_ALERTS),
-                (button, value) -> { settings.setDebugAlerts(value); config.save(); }));
-
-        widgets.add(cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), settings.isDebugCommand())
-                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.TOOLTIP_DEBUG_COMMAND)))
-                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_DEBUG_COMMAND),
-                (button, value) -> { settings.setDebugCommand(value); config.save(); }));
-
-        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_MISC), widgets);
+        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_MISC),
+                OpsecOptionRows.misc(settings, config::save, this::refreshScreen));
     }
-    
+
+    private Tab createWhitelistTab(SpoofSettings settings) {
+        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_WHITELIST),
+                OpsecOptionRows.whitelist(settings, config::save, this::refreshScreen));
+    }
+
+    private Tab createRuleIdentityTab(ServerRule scratch) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        if (scratch.isAnyRule()) {
+            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.RULES_ANY_DESCRIPTION)));
+            return new WidgetTab(OpsecLang.component(OpsecStrings.RULES_EDIT_TITLE), widgets);
+        }
+
+        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.RULE_NAME)));
+        EditBox nameBox = new EditBox(this.font, 0, 0, 230, 20, OpsecLang.component(OpsecStrings.RULE_NAME));
+        nameBox.setMaxLength(64);
+        nameBox.setValue(scratch.getName());
+        nameBox.setResponder(scratch::setName);
+        widgets.add(nameBox);
+
+        widgets.add(OpsecOptionRows.cycleBuilder(
+                    (ServerRule.MatchType t) -> Component.literal(t.name()),
+                    List.of(ServerRule.MatchType.EXACT, ServerRule.MatchType.REGEX),
+                    scratch.getMatchType())
+                .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.RULE_MATCH_TYPE_TOOLTIP)))
+                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.RULE_MATCH_TYPE),
+                    (button, value) -> {
+                        scratch.setMatchType(value);
+                        validateRulePattern();
+                    }));
+
+        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.RULE_PATTERN)));
+        EditBox patternBox = new EditBox(this.font, 0, 0, 230, 20, OpsecLang.component(OpsecStrings.RULE_PATTERN));
+        patternBox.setMaxLength(512);
+        patternBox.setValue(scratch.getPattern());
+        patternBox.setResponder(value -> {
+            scratch.setPattern(value);
+            validateRulePattern();
+        });
+        patternBox.setTooltip(Tooltip.create(OpsecLang.component(OpsecStrings.RULE_PATTERN_TOOLTIP)));
+        widgets.add(patternBox);
+
+        this.rulePatternError = new StringWidget(230, 20, Component.literal(""), this.font);
+        widgets.add(this.rulePatternError);
+
+        widgets.add(OpsecOptionRows.cycleBuilder(OpsecOptionRows.COLORED_BOOL_TO_TEXT,
+                    List.of(Boolean.TRUE, Boolean.FALSE), scratch.isEnabled())
+                .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.RULE_ENABLED),
+                    (button, value) -> scratch.setEnabled(value)));
+
+        if (!newRule && editingRule != null) {
+            widgets.add(Button.builder(OpsecLang.component(OpsecStrings.RULES_MOVE_UP), button -> {
+                config.moveServerRule(config.getServerRules().indexOf(editingRule), -1);
+                exitRuleEditor();
+            }).size(230, 20).build());
+            widgets.add(Button.builder(OpsecLang.component(OpsecStrings.RULES_MOVE_DOWN), button -> {
+                config.moveServerRule(config.getServerRules().indexOf(editingRule), 1);
+                exitRuleEditor();
+            }).size(230, 20).build());
+            widgets.add(Button.builder(OpsecLang.component(OpsecStrings.RULES_DELETE), button -> {
+                config.removeServerRule(editingRule);
+                exitRuleEditor();
+            }).size(230, 20).build());
+        }
+
+        return new WidgetTab(OpsecLang.component(OpsecStrings.RULES_EDIT_TITLE), widgets);
+    }
+
     private Tab createAccountsTab() {
         List<AbstractWidget> widgets = new ArrayList<>();
         AccountManager accountManager = AccountManager.getInstance();
@@ -894,243 +794,12 @@ public class OpsecConfigScreen extends Screen {
     }
     
     // Custom widget for toggle all on/off row in whitelist
-    private static class ToggleAllRowWidget extends AbstractWidget {
-        private final Button enableAllButton;
-        private final Button disableAllButton;
-        private final Runnable onEnableAll;
-        private final Runnable onDisableAll;
 
-        public ToggleAllRowWidget(Runnable onEnableAll, Runnable onDisableAll) {
-            super(0, 0, 230, 20, Component.empty());
-            this.onEnableAll = onEnableAll;
-            this.onDisableAll = onDisableAll;
-
-            this.enableAllButton = Button.builder(OpsecLang.component(OpsecStrings.BUTTON_ENABLE_ALL), btn -> onEnableAll.run())
-                    .size(100, 20)
-                    .tooltip(Tooltip.create(OpsecLang.component(OpsecStrings.BUTTON_ENABLE_ALL_TOOLTIP)))
-                    .build();
-
-            this.disableAllButton = Button.builder(OpsecLang.component(OpsecStrings.BUTTON_DISABLE_ALL), btn -> onDisableAll.run())
-                    .size(100, 20)
-                    .tooltip(Tooltip.create(OpsecLang.component(OpsecStrings.BUTTON_DISABLE_ALL_TOOLTIP)))
-                    .build();
-        }
-
-        @Override
-        public void setX(int x) {
-            super.setX(x);
-            updateButtonPositions();
-        }
-
-        @Override
-        public void setY(int y) {
-            super.setY(y);
-            updateButtonPositions();
-        }
-
-        private void updateButtonPositions() {
-            int totalWidth = 100 + 5 + 100;
-            int startX = getX() + (getWidth() - totalWidth) / 2;
-            enableAllButton.setX(startX);
-            enableAllButton.setY(getY());
-            disableAllButton.setX(startX + 100 + 5);
-            disableAllButton.setY(getY());
-        }
-
-        //? if >=26.4 {
-        /*@Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
-            updateButtonPositions();
-            enableAllButton.extractRenderState(graphics);
-            disableAllButton.extractRenderState(graphics);
-        }*/
-        //?} elif >=26.1 {
-        /*@Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-            updateButtonPositions();
-            enableAllButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
-            disableAllButton.extractRenderState(graphics, mouseX, mouseY, partialTick);
-        }*/
-        //?} else {
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            updateButtonPositions();
-            enableAllButton.render(graphics, mouseX, mouseY, partialTick);
-            disableAllButton.render(graphics, mouseX, mouseY, partialTick);
-        }
-        //?}
-
-        // Forward mouse clicks to child buttons
-        //? if >=1.21.9 {
-        /*@Override
-        public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-            if (event.button() == 0) { // Left click only
-                if (enableAllButton.isMouseOver(event.x(), event.y())) {
-                    enableAllButton.playDownSound(Minecraft.getInstance().getSoundManager());
-                    onEnableAll.run();
-                    return true;
-                } else if (disableAllButton.isMouseOver(event.x(), event.y())) {
-                    disableAllButton.playDownSound(Minecraft.getInstance().getSoundManager());
-                    onDisableAll.run();
-                    return true;
-                }
-            }
-            return false;
-        }*/
-        //?} else {
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button == 0) { // Left click only
-                if (enableAllButton.isMouseOver(mouseX, mouseY)) {
-                    enableAllButton.playDownSound(Minecraft.getInstance().getSoundManager());
-                    onEnableAll.run();
-                    return true;
-                } else if (disableAllButton.isMouseOver(mouseX, mouseY)) {
-                    disableAllButton.playDownSound(Minecraft.getInstance().getSoundManager());
-                    onDisableAll.run();
-                    return true;
-                }
-            }
-            return false;
-        }
-        //?}
-
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput output) {
-            enableAllButton.updateNarration(output);
-        }
-    }
-
-    private Tab createWhitelistTab(SpoofSettings settings) {
-        List<AbstractWidget> widgets = new ArrayList<>();
-
-        // Section header
-        widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_MOD_WHITELIST)));
-
-        if (OpsecConfig.EXPLOIT_PREVENTER_LOADED) {
-            widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.EP_MANAGED_HEADER)));
-            CycleButton<SpoofSettings.WhitelistMode> modeButton = cycleBuilder(WhitelistModeDisplay::getDisplayName, List.of(SpoofSettings.WhitelistMode.values()), SpoofSettings.WhitelistMode.OFF)
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.EP_MANAGED_TOOLTIP)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_WHITELIST_MODE), (b, v) -> {});
-            modeButton.active = false;
-            widgets.add(modeButton);
-        } else if (settings.isSpoofAsVanilla()) {
-            // Spoofing as vanilla blocks ALL custom payloads, so the whitelist mode
-            // is moot. Pin the cycle to OFF (Block All) and grey it out with a
-            // tooltip explaining how to unlock it.
-            CycleButton<SpoofSettings.WhitelistMode> lockedModeButton = cycleBuilder(WhitelistModeDisplay::getDisplayName, List.of(SpoofSettings.WhitelistMode.values()), SpoofSettings.WhitelistMode.OFF)
-                    .withTooltip(v -> Tooltip.create(OpsecLang.component(OpsecStrings.OPTION_WHITELIST_MODE_LOCKED_TOOLTIP)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_WHITELIST_MODE), (b, v) -> {});
-            lockedModeButton.active = false;
-            widgets.add(lockedModeButton);
-        } else {
-            // Two-state mode selector: AUTO <-> CUSTOM. Block All (WhitelistMode.OFF)
-            // is an internal override only exercised while spoof-as-vanilla is on
-            // (handled in the locked branch above), so it isn't offered here.
-            widgets.add(cycleBuilder(
-                        WhitelistModeDisplay::getDisplayName,
-                        List.of(SpoofSettings.WhitelistMode.AUTO, SpoofSettings.WhitelistMode.CUSTOM),
-                        settings.getWhitelistMode() == SpoofSettings.WhitelistMode.OFF
-                            ? SpoofSettings.WhitelistMode.AUTO
-                            : settings.getWhitelistMode())
-                    .withTooltip(v -> Tooltip.create(WhitelistModeDisplay.getTooltip(v)))
-                    .create(0, 0, 230, 20, OpsecLang.component(OpsecStrings.OPTION_WHITELIST_MODE),
-                        (button, value) -> {
-                            settings.setWhitelistMode(value);
-                            config.save();
-                            refreshScreen();
-                    }));
-
-            if (settings.getWhitelistMode() == SpoofSettings.WhitelistMode.AUTO) {
-                List<ModContainer> whitelistableMods = getWhitelistableMods();
-                for (ModContainer mod : whitelistableMods) {
-                    String modId = mod.getMetadata().getId();
-                    String modName = mod.getMetadata().getName();
-                    ModRegistry.ModInfo info = ModRegistry.getModInfo(modId);
-                    boolean hasChannels = info != null && info.hasChannels();
-                    if (hasChannels) {
-                        widgets.add(createSectionHeader("\u00A7a" + modName + OpsecLang.tr(OpsecStrings.WHITELIST_SUFFIX_CHANNELS, info.getChannels().size())));
-                    } else if (ModRegistry.isInDependencyClosure(modId)) {
-                        widgets.add(createSectionHeader("\u00A7a" + modName + OpsecLang.tr(OpsecStrings.WHITELIST_SUFFIX_REQUIRED)));
-                    }
-                }
-            } else if (settings.getWhitelistMode() == SpoofSettings.WhitelistMode.CUSTOM) {
-                // ON mode: existing manual toggle UI
-                widgets.add(createSectionHeader(OpsecLang.tr(OpsecStrings.SECTION_INSTALLED_MODS)));
-
-                List<ModContainer> whitelistableMods = getWhitelistableMods();
-                widgets.add(new ToggleAllRowWidget(
-                    () -> {
-                        for (ModContainer m : whitelistableMods) {
-                            settings.getWhitelistedMods().add(m.getMetadata().getId());
-                        }
-                        config.save();
-                        refreshScreen();
-                    },
-                    () -> {
-                        settings.getWhitelistedMods().clear();
-                        config.save();
-                        refreshScreen();
-                    }
-                ));
-
-                for (ModContainer mod : whitelistableMods) {
-                    String modId = mod.getMetadata().getId();
-                    String modName = mod.getMetadata().getName();
-
-                    boolean isExplicit = settings.getWhitelistedMods().contains(modId);
-                    // Locked ON when pulled in via dep closure; user must release via the depender.
-                    boolean isImplicit = !isExplicit && ModRegistry.isInDependencyClosure(modId);
-                    final String finalModId = modId;
-
-                    Component tooltip = isImplicit
-                        ? OpsecLang.component(OpsecStrings.WHITELIST_TOOLTIP_REQUIRED_BY,
-                            finalModId, ModRegistry.resolveRequiringModName(modId))
-                        : Component.literal(finalModId);
-
-                    CycleButton<Boolean> modButton = cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), isExplicit || isImplicit)
-                        .withTooltip(v -> Tooltip.create(tooltip))
-                        .create(0, 0, 230, 20, Component.literal(modName),
-                            (button, value) -> {
-                                if (value) {
-                                    settings.getWhitelistedMods().add(finalModId);
-                                } else {
-                                    settings.getWhitelistedMods().remove(finalModId);
-                                }
-                                config.save();
-                                refreshScreen();
-                        });
-                    if (isImplicit) modButton.active = false;
-                    widgets.add(modButton);
-                }
-            }
-        }
-
-        return new WidgetTab(OpsecLang.component(OpsecStrings.TAB_WHITELIST), widgets);
-    }
     
-    /** Every installed top-level mod (platform mods + JIJ children excluded), listed as-is so any mod is whitelistable. */
-    private static List<ModContainer> getWhitelistableMods() {
-        return FabricLoader.getInstance().getAllMods().stream()
-            .filter(mod -> !ModRegistry.PLATFORM_MODS.contains(mod.getMetadata().getId())
-                    && mod.getContainingMod().isEmpty())
-            .sorted(Comparator.comparing(mod -> mod.getMetadata().getName(), String.CASE_INSENSITIVE_ORDER))
-            .toList();
-    }
 
-    private CycleButton<Boolean> createEPManagedToggle(Component label) {
-        return createManagedToggle(label, OpsecLang.component(OpsecStrings.EP_MANAGED_TOOLTIP));
-    }
-
+    
     /** A greyed-out, inactive toggle standing in for a feature another mod manages. */
-    private CycleButton<Boolean> createManagedToggle(Component label, Component tooltip) {
-        CycleButton<Boolean> button = cycleBuilder(COLORED_BOOL_TO_TEXT, List.of(Boolean.TRUE, Boolean.FALSE), false)
-                .withTooltip(v -> Tooltip.create(tooltip))
-                .create(0, 0, 230, 20, label, (b, v) -> {});
-        button.active = false;
-        return button;
-    }
-
+    
     private StringWidget createSectionHeader(String text) {
         //? if >=1.21.6 {
         Component component = Component.literal(text);
@@ -1163,10 +832,12 @@ public class OpsecConfigScreen extends Screen {
     private void refreshScreen() {
         int tabIndex = getCurrentTabIndex();
         double scroll = getCurrentScrollOffset();
+        OpsecConfigScreen next = new OpsecConfigScreen(this.parent, tabIndex, scroll,
+                this.editingRule, this.scratchRule, this.newRule);
         //? if >=26.2 {
-        /*this.minecraft.setScreenAndShow(new OpsecConfigScreen(this.parent, tabIndex, scroll));*/
+        /*this.minecraft.setScreenAndShow(next);*/
         //?} else {
-        this.minecraft.setScreen(new OpsecConfigScreen(this.parent, tabIndex, scroll));
+        this.minecraft.setScreen(next);
         //?}
     }
 
@@ -1310,12 +981,76 @@ public class OpsecConfigScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (scratchRule != null) {
+            // Leaving the rule editor without pressing Save discards the scratch copy.
+            exitRuleEditor();
+            return;
+        }
         config.save();
         //? if >=26.2 {
         /*this.minecraft.setScreenAndShow(parent);*/
         //?} else {
         this.minecraft.setScreen(parent);
         //?}
+    }
+
+    private void exitRuleEditor() {
+        //? if >=26.2 {
+        /*this.minecraft.setScreenAndShow(parent);*/
+        //?} else {
+        this.minecraft.setScreen(parent);
+        //?}
+    }
+
+    private void openRuleEditor(ServerRule editingRule, ServerRule scratchRule, boolean isNew) {
+        OpsecConfigScreen next = new OpsecConfigScreen(this.parent, 0, 0, editingRule, scratchRule, isNew);
+        //? if >=26.2 {
+        /*this.minecraft.setScreenAndShow(next);*/
+        //?} else {
+        this.minecraft.setScreen(next);
+        //?}
+    }
+
+    private void saveRuleEdit() {
+        if (scratchRule == null) {
+            return;
+        }
+        if (!scratchRule.isAnyRule()
+                && !ServerRule.isValidPattern(scratchRule.getMatchType(), scratchRule.getPattern())) {
+            validateRulePattern();
+            return;
+        }
+        if (editingRule == null) {
+            config.addServerRule(scratchRule);
+        } else {
+            editingRule.setName(scratchRule.getName());
+            editingRule.setMatchType(scratchRule.getMatchType());
+            editingRule.setPattern(scratchRule.getPattern());
+            editingRule.setEnabled(scratchRule.isEnabled());
+            editingRule.copySettingsFrom(scratchRule.getSettings());
+            config.save();
+        }
+        exitRuleEditor();
+    }
+
+    private void validateRulePattern() {
+        if (scratchRule == null || scratchRule.isAnyRule()) {
+            return;
+        }
+        boolean valid = ServerRule.isValidPattern(scratchRule.getMatchType(), scratchRule.getPattern());
+        if (this.doneButton != null) {
+            this.doneButton.active = valid;
+        }
+        if (this.rulePatternError != null) {
+            if (valid) {
+                this.rulePatternError.setMessage(Component.empty());
+            } else {
+                this.rulePatternError.setMessage(OpsecLang.component(
+                        scratchRule.getPattern().isBlank()
+                                ? OpsecStrings.RULE_ERROR_NO_PATTERN
+                                : OpsecStrings.RULE_ERROR_BAD_HOST));
+            }
+        }
     }
     
     //? if >=1.21.6 {
@@ -1596,41 +1331,9 @@ public class OpsecConfigScreen extends Screen {
     /**
      * Display helper for WhitelistMode enum.
      */
-    private static class WhitelistModeDisplay {
-        public static Component getDisplayName(SpoofSettings.WhitelistMode mode) {
-            return switch (mode) {
-                case OFF -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_BLOCK_ALL);
-                case AUTO -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_AUTO);
-                case CUSTOM -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_CUSTOM);
-            };
-        }
-
-        public static Component getTooltip(SpoofSettings.WhitelistMode mode) {
-            return switch (mode) {
-                case OFF -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_BLOCK_ALL_TOOLTIP);
-                case AUTO -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_AUTO_TOOLTIP);
-                case CUSTOM -> OpsecLang.component(OpsecStrings.WHITELIST_MODE_CUSTOM_TOOLTIP);
-            };
-        }
-    }
 
     /**
      * Display helper for SigningMode enum.
      * Controls whether chat messages are cryptographically signed.
      */
-    private static class SigningModeDisplay {
-        public static Component getDisplayName(SpoofSettings.SigningMode mode) {
-            return switch (mode) {
-                case SIGN -> Component.literal("\u00A7aON");  // Green - default, chat works everywhere
-                case OFF  -> Component.literal("\u00A7eOFF"); // Yellow - privacy at the cost of chat on strict servers
-            };
-        }
-
-        public static Component getTooltip(SpoofSettings.SigningMode mode) {
-            return switch (mode) {
-                case SIGN -> OpsecLang.component(OpsecStrings.CHATSIGNING_SIGN_TOOLTIP);
-                case OFF  -> OpsecLang.component(OpsecStrings.CHATSIGNING_OFF_TOOLTIP);
-            };
-        }
-    }
 }
