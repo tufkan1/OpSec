@@ -39,6 +39,17 @@ public abstract class ClientCommonPacketListenerImplMixin {
     private void opsec$onResourcePackPop(ClientboundResourcePackPopPacket packet, CallbackInfo ci) {
         PackStripHandler.onPop(packet.id());
     }
+
+    //? if >=1.20.5 {
+    // A server-initiated transfer reconnects the client to another host/port. Pin the
+    // sending server's rule before the old connection disconnects, so a rule with
+    // reselectRuleOnTransfer=false can be kept across the transfer hop.
+    @Inject(method = "handleTransfer", at = @At("HEAD"))
+    private void opsec$onTransfer(net.minecraft.network.protocol.common.ClientboundTransferPacket packet, CallbackInfo ci) {
+        aurick.opsec.mod.config.OpsecConfig.getInstance()
+                .pinRuleForTransfer(packet.host(), packet.port());
+    }
+    //?}
 }
 //?} elif >=1.20.2 {
 /*

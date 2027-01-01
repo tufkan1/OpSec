@@ -35,6 +35,7 @@
 		"PacketDecoderMixin",
 		"PacketProcessorMixin",
 		"PacketUtilsMixin",
+		"ScreenMixin",
 		"TabNavigationBarMixin",
 		"TitleScreenMixin"
 	],
