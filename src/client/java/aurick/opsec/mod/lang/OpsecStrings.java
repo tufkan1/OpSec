@@ -15,6 +15,7 @@ public final class OpsecStrings {
     public static final String TAB_ACCOUNTS = "opsec.tab.accounts";
     public static final String TAB_WHITELIST = "opsec.tab.whitelist";
     public static final String TAB_MISC = "opsec.tab.misc";
+    public static final String TAB_DIAGNOSTICS = "opsec.tab.diagnostics";
 
     // Settings-menu section headers (values carry their own §-formatting).
     public static final String SECTION_CLIENT_BRAND = "opsec.section.clientBrand";
@@ -253,4 +254,40 @@ public final class OpsecStrings {
     // Chat-signing mode tooltips
     public static final String CHATSIGNING_SIGN_TOOLTIP = "opsec.chatSigning.sign.tooltip";
     public static final String CHATSIGNING_OFF_TOOLTIP = "opsec.chatSigning.off.tooltip";
+
+    // Per-server rules
+    public static final String TAB_RULES = "opsec.tab.rules";
+    public static final String RULES_ADD = "opsec.rules.add";
+    public static final String RULES_ANY_LABEL = "opsec.rules.anyLabel";
+    public static final String RULES_ANY_DESCRIPTION = "opsec.rules.anyDescription";
+    public static final String RULES_EDIT_TITLE = "opsec.rules.editTitle";
+    public static final String RULES_DISABLED_PREFIX = "opsec.rules.disabledPrefix";
+    public static final String RULES_MOVE_UP = "opsec.rules.moveUp";
+    public static final String RULES_MOVE_DOWN = "opsec.rules.moveDown";
+    public static final String RULES_DELETE = "opsec.rules.delete";
+    public static final String RULES_SAVE = "opsec.rules.save";
+    public static final String RULE_NAME = "opsec.rule.name";
+    public static final String RULE_MATCH_TYPE = "opsec.rule.matchType";
+    public static final String RULE_MATCH_TYPE_TOOLTIP = "opsec.rule.matchType.tooltip";
+    public static final String RULE_PATTERN = "opsec.rule.pattern";
+    public static final String RULE_PATTERN_TOOLTIP = "opsec.rule.pattern.tooltip";
+    public static final String RULE_ENABLED = "opsec.rule.enabled";
+    public static final String RULE_ERROR_NO_PATTERN = "opsec.rule.error.noPattern";
+    public static final String RULE_ERROR_BAD_HOST = "opsec.rule.error.badHost";
+    public static final String SECTION_TRANSFER = "opsec.section.transfer";
+    public static final String OPTION_RESELECT_RULE_ON_TRANSFER = "opsec.option.reselectRuleOnTransfer";
+    public static final String TOOLTIP_RESELECT_RULE_ON_TRANSFER = "opsec.option.reselectRuleOnTransfer.tooltip";
+
+    // Hub and rule list screens
+    public static final String SCREEN_HUB_TITLE = "opsec.screen.hub.title";
+    public static final String HUB_RULE_SETTINGS = "opsec.hub.ruleSettings";
+    public static final String HUB_RULE_SETTINGS_DESC = "opsec.hub.ruleSettings.desc";
+    public static final String HUB_SETTINGS = "opsec.hub.settings";
+    public static final String HUB_SETTINGS_DESC = "opsec.hub.settings.desc";
+    public static final String HUB_RESOLVED = "opsec.hub.resolved";
+    public static final String HUB_EFFECTIVE_RULE = "opsec.hub.effectiveRule";
+    public static final String HUB_CONNECTED = "opsec.hub.connected";
+    public static final String HUB_NOT_CONNECTED = "opsec.hub.notConnected";
+    public static final String HUB_RULE_GLOBAL = "opsec.hub.ruleGlobal";
+    public static final String RULES_SCREEN_TITLE = "opsec.rules.screen_title";
 }

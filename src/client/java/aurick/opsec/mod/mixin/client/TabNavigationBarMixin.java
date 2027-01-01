@@ -2,7 +2,7 @@ package aurick.opsec.mod.mixin.client;
 
 //? if <1.20.5 {
 /*
-import aurick.opsec.mod.config.OpsecConfigScreen;
+import aurick.opsec.mod.config.OpsecScreens;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
@@ -25,7 +25,7 @@ public class TabNavigationBarMixin {
     )
     private void opsec$skipBlackHeaderFill(GuiGraphics gfx, int x1, int y1, int x2, int y2, int color,
             Operation<Void> original) {
-        if (Minecraft.getInstance().screen instanceof OpsecConfigScreen) return;
+        if (OpsecScreens.isOpsecScreen(Minecraft.getInstance().screen)) return;
         original.call(gfx, x1, y1, x2, y2, color);
     }
 }
