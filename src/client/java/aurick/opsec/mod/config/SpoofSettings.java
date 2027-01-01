@@ -101,7 +101,11 @@ public class SpoofSettings {
     
     // Privacy
     private boolean disableTelemetry = true;
-    
+
+    // Transfer (1.20.5+): whether a server-initiated transfer re-matches the new
+    // target's own rule (true, default) or keeps this rule pinned across the hop.
+    private boolean reselectRuleOnTransfer = true;
+
     // UI Settings
     private int buttonX = -1;
     private int buttonY = -1;
@@ -243,7 +247,10 @@ public class SpoofSettings {
     public boolean isFabricMode() {
         return !spoofAsVanilla;
     }
-    
+
+    public boolean isReselectRuleOnTransfer() { return reselectRuleOnTransfer; }
+    public void setReselectRuleOnTransfer(boolean reselect) { this.reselectRuleOnTransfer = reselect; }
+
     public JsonObject toJson() {
         JsonObject json = new JsonObject();
         json.addProperty("spoofAsVanilla", spoofAsVanilla);
@@ -261,6 +268,7 @@ public class SpoofSettings {
         json.addProperty("debugCommand", debugCommand);
         json.addProperty("signingMode", signingMode.name());
         json.addProperty("disableTelemetry", disableTelemetry);
+        json.addProperty("reselectRuleOnTransfer", reselectRuleOnTransfer);
         json.addProperty("buttonX", buttonX);
         json.addProperty("buttonY", buttonY);
         json.addProperty("skippedUpdateVersion", skippedUpdateVersion);
@@ -284,27 +292,27 @@ public class SpoofSettings {
     public static SpoofSettings fromJson(JsonObject json) {
         SpoofSettings s = new SpoofSettings();
         if (json.has("spoofAsVanilla")) {
-            s.spoofAsVanilla = json.get("spoofAsVanilla").getAsBoolean();
+            s.spoofAsVanilla = JsonSafe.bool(json, "spoofAsVanilla", false);
         } else if (json.has("spoofBrand")) {
             // Legacy migration: old spoofBrand + customBrand collapse into a single toggle.
             // spoofAsVanilla=true iff the old config was actively spoofing AND spoofing to vanilla.
-            boolean sb = json.get("spoofBrand").getAsBoolean();
-            String cb = json.has("customBrand") ? json.get("customBrand").getAsString() : FABRIC;
+            boolean sb = JsonSafe.bool(json, "spoofBrand", false);
+            String cb = JsonSafe.str(json, "customBrand", FABRIC);
             s.spoofAsVanilla = sb && VANILLA.equalsIgnoreCase(cb);
         }
-        if (json.has("isolatePackCache")) s.isolatePackCache = json.get("isolatePackCache").getAsBoolean();
-        if (json.has("blockLocalPackUrls")) s.blockLocalPackUrls = json.get("blockLocalPackUrls").getAsBoolean();
-        if (json.has("stripModShaders")) s.stripModShaders = json.get("stripModShaders").getAsBoolean();
+        s.isolatePackCache = JsonSafe.bool(json, "isolatePackCache", s.isolatePackCache);
+        s.blockLocalPackUrls = JsonSafe.bool(json, "blockLocalPackUrls", s.blockLocalPackUrls);
+        s.stripModShaders = JsonSafe.bool(json, "stripModShaders", s.stripModShaders);
         // Legacy support
-        if (json.has("spoofLocalPackUrls")) s.blockLocalPackUrls = json.get("spoofLocalPackUrls").getAsBoolean();
-        if (json.has("translationProtection")) s.translationProtection = json.get("translationProtection").getAsBoolean();
+        s.blockLocalPackUrls = JsonSafe.bool(json, "spoofLocalPackUrls", s.blockLocalPackUrls);
+        s.translationProtection = JsonSafe.bool(json, "translationProtection", s.translationProtection);
         // Legacy support
-        if (json.has("blockTranslationExploit")) s.translationProtection = json.get("blockTranslationExploit").getAsBoolean();
-        if (json.has("fakeDefaultKeybinds")) s.fakeDefaultKeybinds = json.get("fakeDefaultKeybinds").getAsBoolean();
-        if (json.has("meteorFix")) s.meteorFix = json.get("meteorFix").getAsBoolean();
+        s.translationProtection = JsonSafe.bool(json, "blockTranslationExploit", s.translationProtection);
+        s.fakeDefaultKeybinds = JsonSafe.bool(json, "fakeDefaultKeybinds", s.fakeDefaultKeybinds);
+        s.meteorFix = JsonSafe.bool(json, "meteorFix", s.meteorFix);
         // Bypass Server Pack Requirement (tri-state, with backward-compat migrations)
         if (json.has("packStripMode")) {
-            String raw = json.get("packStripMode").getAsString();
+            String raw = JsonSafe.str(json, "packStripMode", "");
             // Legacy OFF/ON enum values from the unreleased staged version.
             s.packStripMode = switch (raw) {
                 case "OFF" -> StripMode.MANUAL;
@@ -318,19 +326,19 @@ public class SpoofSettings {
                 }
             };
         } else if (json.has("fakeAcceptResourcePack")) {
-            boolean legacyEnabled = json.get("fakeAcceptResourcePack").getAsBoolean();
+            boolean legacyEnabled = JsonSafe.bool(json, "fakeAcceptResourcePack", true);
             boolean legacyOverlay = !json.has("showPackAcceptOverlay")
-                    || json.get("showPackAcceptOverlay").getAsBoolean();
+                    || JsonSafe.bool(json, "showPackAcceptOverlay", true);
             s.packStripMode = !legacyEnabled ? StripMode.MANUAL
                     : (legacyOverlay ? StripMode.ASK : StripMode.ALWAYS_ON);
         }
-        if (json.has("showAlerts")) s.showAlerts = json.get("showAlerts").getAsBoolean();
-        if (json.has("showToasts")) s.showToasts = json.get("showToasts").getAsBoolean();
-        if (json.has("logDetections")) s.logDetections = json.get("logDetections").getAsBoolean();
-        if (json.has("debugAlerts")) s.debugAlerts = json.get("debugAlerts").getAsBoolean();
-        if (json.has("debugCommand")) s.debugCommand = json.get("debugCommand").getAsBoolean();
+        s.showAlerts = JsonSafe.bool(json, "showAlerts", s.showAlerts);
+        s.showToasts = JsonSafe.bool(json, "showToasts", s.showToasts);
+        s.logDetections = JsonSafe.bool(json, "logDetections", s.logDetections);
+        s.debugAlerts = JsonSafe.bool(json, "debugAlerts", s.debugAlerts);
+        s.debugCommand = JsonSafe.bool(json, "debugCommand", s.debugCommand);
         if (json.has("signingMode")) {
-            String mode = json.get("signingMode").getAsString();
+            String mode = JsonSafe.str(json, "signingMode", "");
             // Legacy migrations:
             //   NO_KEY / NO_SIGN  → OFF  (old enum values)
             //   ON_DEMAND         → SIGN (removed: see SigningMode javadoc)
@@ -341,16 +349,17 @@ public class SpoofSettings {
                 s.signingMode = SigningMode.SIGN;
             }
         }
-        if (json.has("disableTelemetry")) s.disableTelemetry = json.get("disableTelemetry").getAsBoolean();
-        if (json.has("buttonX")) s.buttonX = json.get("buttonX").getAsInt();
-        if (json.has("buttonY")) s.buttonY = json.get("buttonY").getAsInt();
-        if (json.has("skippedUpdateVersion")) s.skippedUpdateVersion = json.get("skippedUpdateVersion").getAsString();
-        if (json.has("tamperWarningDismissed")) s.tamperWarningDismissed = json.get("tamperWarningDismissed").getAsBoolean();
-        if (json.has("alertHintShown")) s.alertHintShown = json.get("alertHintShown").getAsBoolean();
+        s.disableTelemetry = JsonSafe.bool(json, "disableTelemetry", s.disableTelemetry);
+        s.reselectRuleOnTransfer = JsonSafe.bool(json, "reselectRuleOnTransfer", true);
+        s.buttonX = JsonSafe.i32(json, "buttonX", s.buttonX);
+        s.buttonY = JsonSafe.i32(json, "buttonY", s.buttonY);
+        s.skippedUpdateVersion = JsonSafe.str(json, "skippedUpdateVersion", s.skippedUpdateVersion);
+        s.tamperWarningDismissed = JsonSafe.bool(json, "tamperWarningDismissed", s.tamperWarningDismissed);
+        s.alertHintShown = JsonSafe.bool(json, "alertHintShown", s.alertHintShown);
 
         // Whitelist settings (new tri-state, with backward compat for old boolean)
         if (json.has("whitelistMode")) {
-            String modeStr = json.get("whitelistMode").getAsString();
+            String modeStr = JsonSafe.str(json, "whitelistMode", "");
             if ("ON".equals(modeStr)) modeStr = "CUSTOM";
             try {
                 s.whitelistMode = WhitelistMode.valueOf(modeStr);
@@ -358,10 +367,10 @@ public class SpoofSettings {
                 s.whitelistMode = WhitelistMode.OFF;
             }
         } else if (json.has("whitelistEnabled")) {
-            s.whitelistMode = json.get("whitelistEnabled").getAsBoolean() ? WhitelistMode.CUSTOM : WhitelistMode.OFF;
+            s.whitelistMode = JsonSafe.bool(json, "whitelistEnabled", false) ? WhitelistMode.CUSTOM : WhitelistMode.OFF;
         }
         if (json.has("previousWhitelistMode")) {
-            String prevStr = json.get("previousWhitelistMode").getAsString();
+            String prevStr = JsonSafe.str(json, "previousWhitelistMode", "");
             try {
                 WhitelistMode prev = WhitelistMode.valueOf(prevStr);
                 // OFF is never a meaningful "previous" (it's the override state) — drop it.
@@ -373,16 +382,12 @@ public class SpoofSettings {
             }
         }
         if (json.has("whitelistedMods")) {
-            JsonArray modsArray = json.getAsJsonArray("whitelistedMods");
-            s.whitelistedMods = new HashSet<>();
-            for (int i = 0; i < modsArray.size(); i++) {
-                s.whitelistedMods.add(modsArray.get(i).getAsString());
-            }
+            s.whitelistedMods = new HashSet<>(JsonSafe.stringList(json, "whitelistedMods"));
         }
 
         return s;
     }
-    
+
     public void copyFrom(SpoofSettings other) {
         this.spoofAsVanilla = other.spoofAsVanilla;
         this.isolatePackCache = other.isolatePackCache;
@@ -399,6 +404,7 @@ public class SpoofSettings {
         this.debugCommand = other.debugCommand;
         this.signingMode = other.signingMode;
         this.disableTelemetry = other.disableTelemetry;
+        this.reselectRuleOnTransfer = other.reselectRuleOnTransfer;
         this.buttonX = other.buttonX;
         this.buttonY = other.buttonY;
         this.skippedUpdateVersion = other.skippedUpdateVersion;
