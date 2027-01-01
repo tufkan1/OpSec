@@ -1,6 +1,6 @@
 package aurick.opsec.mod.mixin.client;
 
-import aurick.opsec.mod.config.OpsecConfigScreen;
+import aurick.opsec.mod.config.OpsecHubScreen;
 import aurick.opsec.mod.config.UpdateChecker;
 import aurick.opsec.mod.config.UpdateScreen;
 import aurick.opsec.mod.lang.OpsecLang;
@@ -45,9 +45,9 @@ public abstract class JoinMultiplayerScreenMixin extends Screen {
             button -> {
                 if (this.minecraft != null) {
                     //? if >=26.2 {
-                    /*this.minecraft.setScreenAndShow(new OpsecConfigScreen(this));*/
+                    /*this.minecraft.setScreenAndShow(new OpsecHubScreen(this));*/
                     //?} else {
-                    this.minecraft.setScreen(new OpsecConfigScreen(this));
+                    this.minecraft.setScreen(new OpsecHubScreen(this));
                     //?}
                 }
             }
